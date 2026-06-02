@@ -33,8 +33,8 @@
 
 // Buzzer
 
-int buzzerF;						// Set frequency of the buzzer beep - 1000
-int buzzerD;						// Buzzer delay - 75
+int buzzerF = 1000;					// Set frequency of the buzzer beep - 1000
+int buzzerD = 75;					// Buzzer delay - 75
 
 // Buzzer Pin out
 
@@ -63,12 +63,14 @@ void configureBuzzer() {
 
 	if (buzzerYN == false) {
 
+		outputDebug("Buzzer disabled");
 		buzzerF = 0;	// Set frequency of the buzzer beep.
 		buzzerD = 0;	// Set delay of the buzzer beep.
 	}
 
 	else
 	{
+		outputDebug("Buzzer enabled");
 		buzzerF = 1000;	// Set frequency of the buzzer beep.
 		buzzerD = 75;	// Set deelay of the buzzer beep.
 	}
@@ -81,12 +83,9 @@ void configureBuzzer() {
 
 void playTone(byte pin, int freq, byte del) {
 
-	ledcAttach(pin, freq, 8);
-	// ledcSetup(0, freq, 8);
-	// ledcAttachPin(pin, 0);
-    ledcWriteTone(0, freq);
-    delay(del);
-    ledcWriteTone(0, 0);
+	ledcWriteTone(pin, freq); // Setup the channel with frequency and resolution
+	delay(del); // Play the tone for the specified duration
+	ledcWriteTone(pin, 0); // Setup the channel with frequency and resolution
 
 } // Close function
 
@@ -107,7 +106,7 @@ void printLocalTime() {
 
 	// Set time zone
 
-	setenv("TZ","GMT0BST, M3.5.0 / 1, M10.5.0",1);
+	setenv("TZ","GMT0BST-1,M3.5.0/1,M10.5.0",1);
 
 	tzset();
 
@@ -179,62 +178,62 @@ bool areYouSure() {
 	tft.print("Are you sure?");
 	
 	// Draw buttons
-
 	drawBitmap(tft, BUTTON3_Y + 1, BUTTON3_X + 1, yesPlease, BUTTON3_W - 2, BUTTON3_H - 2);
 	tft.drawRect(BUTTON3_X, BUTTON3_Y, BUTTON3_W, BUTTON3_H, WHITE);
 	drawBitmap(tft, BUTTON4_Y + 1, BUTTON4_X + 1, noThanks, BUTTON4_W - 2, BUTTON4_H - 2);
 	tft.drawRect(BUTTON4_X, BUTTON4_Y, BUTTON4_W, BUTTON4_H, WHITE);
 
-	// Check for touch data
-
 	uint16_t x, y;		// variables for touch data.
 
+	// 1) If the screen is currently being touched, wait until the touch is released
+	unsigned long releaseStart = millis();
 	while (tft.getTouch(&x, &y)) {
-
-		// Button three
-
-		if ((x > BUTTON3_X) && (x < (BUTTON3_X + BUTTON3_W))) {
-			if ((y > BUTTON3_Y) && (y <= (BUTTON3_Y + BUTTON3_H))) {
-
-				playTone(buzzerP, buzzerF, buzzerD);
-
-				outputDebug("Button 3 hit ");
-				outputDebugLn("");
-
-				// Hide buttons
-
-				tft.fillRect(BUTTON3_X, BUTTON3_Y, BUTTON3_W, BUTTON3_H, WHITE);
-				tft.fillRect(BUTTON4_X, BUTTON4_Y, BUTTON4_W, BUTTON4_H, WHITE);
-
-				return true;
-
-			}
-
-		}
-
-		// Button four
-
-		if ((x > BUTTON4_X) && (x < (BUTTON4_X + BUTTON4_W))) {
-			if ((y > BUTTON4_Y) && (y <= (BUTTON4_Y + BUTTON4_H))) {
-
-				playTone(buzzerP, buzzerF, buzzerD);
-
-				outputDebug("Button 4 hit ");
-				outputDebugLn("");
-
-				// Hide buttons
-
-				tft.fillRect(BUTTON3_X, BUTTON3_Y, BUTTON3_W, BUTTON3_H, WHITE);
-				tft.fillRect(BUTTON4_X, BUTTON4_Y, BUTTON4_W, BUTTON4_H, WHITE);
-
-				return false;
-
-			}
-
-		}
-
+		// avoid blocking forever
+		if (millis() - releaseStart > 2000) break;
+		delay(10);
 	}
 
-} // Close function
+	// 2) Wait for a new touch (user response). Use a timeout to avoid blocking forever.
+	const unsigned long timeout = 15000; // ms - adjust as needed
+	unsigned long start = millis();
+	while (millis() - start < timeout) {
+		if (tft.getTouch(&x, &y)) {
+			// Debounce: small delay then read again to stabilise
+			delay(30);
+			if (!tft.getTouch(&x, &y)) continue;
 
-/*-----------------------------------------------------------------*/
+			// Button three = YES
+			if ((x > BUTTON3_X) && (x < (BUTTON3_X + BUTTON3_W))) {
+				if ((y > BUTTON3_Y) && (y <= (BUTTON3_Y + BUTTON3_H))) {
+					playTone(buzzerP, buzzerF, buzzerD);
+					outputDebug("Button 3 hit ");
+					outputDebugLn("");
+					// Hide buttons and return true
+					tft.fillRect(BUTTON3_X, BUTTON3_Y, BUTTON3_W, BUTTON3_H, WHITE);
+					tft.fillRect(BUTTON4_X, BUTTON4_Y, BUTTON4_W, BUTTON4_H, WHITE);
+					return true;
+				}
+			}
+			// Button four = NO
+			if ((x > BUTTON4_X) && (x < (BUTTON4_X + BUTTON4_W))) {
+				if ((y > BUTTON4_Y) && (y <= (BUTTON4_Y + BUTTON4_H))) {
+					playTone(buzzerP, buzzerF, buzzerD);
+					outputDebug("Button 4 hit ");
+					outputDebugLn("");
+					// Hide buttons and return false
+					tft.fillRect(BUTTON3_X, BUTTON3_Y, BUTTON3_W, BUTTON3_H, WHITE);
+					tft.fillRect(BUTTON4_X, BUTTON4_Y, BUTTON4_W, BUTTON4_H, WHITE);
+					return false;
+				}
+			}
+			// If touch was elsewhere, ignore and keep waiting until timeout
+		}
+		delay(20);
+	}
+
+	// Timeout: hide buttons and return false (treat as cancelled)
+	tft.fillRect(BUTTON3_X, BUTTON3_Y, BUTTON3_W, BUTTON3_H, WHITE);
+	tft.fillRect(BUTTON4_X, BUTTON4_Y, BUTTON4_W, BUTTON4_H, WHITE);
+	return false;
+
+} // Close function

@@ -6,12 +6,10 @@
 
 // Include libraries
 
-#include <Network.h>
-
 #include <WiFi.h>					// WiFi library
 #include <ESP32Time.h>				// NTP time server
 #include <AsyncTCP.h>				// TCP socket
-#include <ESPAsyncWebSrv.h>			// Web server
+#include <ESPAsyncWebServer.h>		// Web server
 #include <ArduinoJson.h>			// ArduinoJson
 #include <ArduinoJson.hpp>			// ArduinoJson
 #include <SPI.h>					// SPI library
@@ -24,7 +22,7 @@
 // Local declarations
 
 #include "touchCalibrate.h"			// Calibrate touch screen.
-#include "drawBitmap.h"				// Draw bitmaps
+#include "drawBitmap.h"				// Draw bitmapsThe says sssssss		
 #include "colours.h"				// Colour pallette
 #include "startScreen.h"			// Start image
 #include "screenLayout.h"			// Screen layout
@@ -42,11 +40,13 @@
 #define DEBUG 0
 
 #if DEBUG==1
-#define outputDebug(x); Serial.print(x);
-#define outputDebugLn(x); Serial.println(x);
+#define outputDebug(x) Serial.print(x)
+#define outputDebugLn(x) Serial.println(x)
 #else
-#define outputDebug(x); 
-#define outputDebugLn(x); 
+#undef outputDebug
+#undef outputDebugLn
+#define outputDebug(x)
+#define outputDebugLn(x)
 #endif
 
 // TFT SPI interface for ESP32 using TFT-eSPI
@@ -87,7 +87,7 @@ unsigned long sleepTime = 300000;	// Reset to 300,000 when finished with design 
 
 // TFT calibration
 
-uint16_t calData[5];				// Touch screen calibration data.
+uint16_t calData[5]{ 423, 3424, 281, 3438, 1 };				// Touch screen calibration data.
 boolean calTouchScreen = false;		// Change flag to trigger calibration function
 
 // Serial 2 Interface
@@ -111,6 +111,12 @@ const byte interruptCount = 5;							// Failed interrupt setting
 
 const unsigned long timeCheckPeriod = 50000;			// Interval to wait between time and date update
 static unsigned long timeCheck = 0;						// Updated time
+
+// Automatic daily data copy
+
+unsigned long lastAutoCopy = 0;
+//const unsigned long autoCopyInterval = 120000UL;		// 2 minutes in milliseconds
+const unsigned long autoCopyInterval = 86400000UL;	// 24h in milliseconds
 
 //*---------------------------------------------------------------- */
 
@@ -148,10 +154,13 @@ void setup() {
 
 	pinMode(nanoReset, OUTPUT);			// Output for resetting Nano BLE Sense
 	pinMode(TFT_LED, OUTPUT);			// Output for LCD back light
+	//pinMode(sdCS, OUTPUT);				// Output for SD card chip select
 	pinMode(espInterrupt, INPUT);		// Input to detect if Arduino Nano BLE Sense interrupt signal
 	pinMode(wiFiResetPin, INPUT);		// Input to detect if WiFi to be reset
 	pinMode(calTouchScreenPin, INPUT);	// Input to detect if screen to be calibrated
 	pinMode(buzzerPin, INPUT);			// Input to detect if buzzer is enabled
+	
+	ledcAttach(buzzerP, 2000, 8);		// Set up the PWM pin
 
 	// Set Arduino Nano BLE Sense reset pin
 
@@ -167,6 +176,7 @@ void setup() {
 
 	// Set all SPI chip selects to HIGH to stablise SPI bus
 
+	//digitalWrite(sdCS, HIGH);				// SD card chip select
 	digitalWrite(TOUCH_CS, HIGH);			// Touch controller chip select
 	digitalWrite(TFT_CS, HIGH);				// TFT screen chip select
 
@@ -187,9 +197,8 @@ void setup() {
 
 	// Initialize SD card
 
-	digitalWrite(sdCS, LOW);				// TFT screen chip select
-	digitalWrite(TFT_CS, HIGH);				// TFT screen chip select
-
+	//digitalWrite(sdCS, LOW);				// TFT screen chip select
+	
 	if (!SD.begin(sdCS)) {
 		outputDebugLn("");
 		outputDebugLn("SD initialization failed!");
@@ -218,121 +227,6 @@ void setup() {
 		outputDebugLn("EEPROM initialized...");
 
 	}
-
-	// Initialize buzzer
-
-	configureBuzzer();
-
-	playTone(buzzerP, buzzerF, buzzerD);
-
-	// Initialize TFT display
-
-	tft.begin();
-
-	// Setup TFT
-
-	tft.setRotation(3);
-	tft.setCursor(0, 0);
-	
-	digitalWrite(TFT_LED, LOW);				// LOW to turn backlight on
-
-	// Start up screen image and title
-
-	tft.fillScreen(WHITE);
-
-	drawBitmap(tft, 40, 96, startScreen, 128, 128);
-
-	tft.setFreeFont(&FreeSans12pt7b);
-	tft.setTextSize(1);
-	tft.setTextColor(BLACK);
-	tft.setCursor(90, 190);
-	tft.println("Siren Monitor");
-	tft.setFreeFont();
-	tft.setTextSize(1);
-	tft.setCursor(150, 200);
-	tft.println("Mk-1");
-
-	delay(2000);
-
-	// Clear screen
-
-	tft.fillScreen(WHITE);
-
-	// Reset Nano BLE Sense after power up
-
-	digitalWrite(nanoReset, LOW);
-	delay(100);
-	digitalWrite(nanoReset, HIGH);
-
-	// Calibrate touch screen
-
-	//bool calTouchScreen = digitalRead(calTouchScreenPin);
-
-	//outputDebugLn("");
-	//outputDebug("Calibrate Touch: ");
-	//outputDebug(calTouchScreen);
-	//outputDebugLn("");
-
-	//if (calTouchScreen == false) {
-
-	//	touch_calibrate(tft);
-	//}
-
-	// Load calibration data from EEPROM
-
-	int eeCalYNAddress = 304;					// EEPROM address for touch screen calibration enabled disabled.
-	int eeCalDataAddress0 = 308;				// EEPROM address for touch screen calibration data.
-	int eeCalDataAddress1 = 312;				// EEPROM address for touch screen calibration data.
-	int eeCalDataAddress2 = 316;				// EEPROM address for touch screen calibration data.
-	int eeCalDataAddress3 = 320;				// EEPROM address for touch screen calibration data.
-	int eeCalDataAddress4 = 324;				// EEPROM address for touch screen calibration data.
-
-	EEPROM.get(eeCalYNAddress, calTouchScreen);	// Load touch screen calibration data.
-	EEPROM.get(eeCalDataAddress0, calData[0]);
-	EEPROM.get(eeCalDataAddress1, calData[1]);
-	EEPROM.get(eeCalDataAddress2, calData[2]);
-	EEPROM.get(eeCalDataAddress3, calData[3]);
-	EEPROM.get(eeCalDataAddress4, calData[4]);
-
-	EEPROM.commit();
-
-	// Output calibration data to serial for checking.
-
-	outputDebug("Calibration Data: ");
-
-	for (uint8_t i = 0; i < 5; i++) {
-
-		outputDebug(calData[i]);
-		if (i < 4) outputDebug(", ");
-	}
-
-	// Set calibration
-
-	tft.setTouch(calData);
-	
-	outputDebugLn("");
-
-	// Check WiFi Reset
-
-	bool wiFiReset = digitalRead(wiFiResetPin);
-
-	outputDebugLn("");
-	outputDebug("WiFi Reset: ");
-	outputDebug(wiFiReset);
-	outputDebugLn();
-
-	checkWiFiReset(wiFiReset);
-
-	// Intialize WiFIi
-
-	initialiseWiFi();
-
-	// Initialize time and get the time
-
-	configTime(gmtOffset_sec, daylightOffset_sec, ntpServer);
-	printLocalTime();
-
-	outputDebugLn("");
 
 	// SD Card Diagnostics
 
@@ -407,6 +301,121 @@ void setup() {
 	populateArrayFromCSV(SD, fileName, dataEntries, maxEntries);
 
 	delay(100);
+
+	// Initialize buzzer
+
+	configureBuzzer();
+
+	playTone(buzzerP, buzzerF, buzzerD);
+
+	// Initialize TFT display
+
+	tft.begin();
+
+	// Setup TFT
+
+	tft.setRotation(3);
+	tft.setCursor(0, 0);
+	
+	digitalWrite(TFT_LED, LOW);				// LOW to turn backlight on
+
+	// Start up screen image and title
+
+	tft.fillScreen(WHITE);
+
+	drawBitmap(tft, 40, 96, startScreen, 128, 128);
+
+	tft.setFreeFont(&FreeSans12pt7b);
+	tft.setTextSize(1);
+	tft.setTextColor(BLACK);
+	tft.setCursor(90, 190);
+	tft.println("Siren Monitor");
+	tft.setFreeFont();
+	tft.setTextSize(1);
+	tft.setCursor(150, 200);
+	tft.println("Mk-2");
+
+	delay(2000);
+
+	// Clear screen
+
+	tft.fillScreen(WHITE);
+
+	// Reset Nano BLE Sense after power up
+
+	digitalWrite(nanoReset, LOW);
+	delay(100);
+	digitalWrite(nanoReset, HIGH);
+
+	//// Calibrate touch screen
+
+	//bool calTouchScreen = digitalRead(calTouchScreenPin);
+
+	//outputDebugLn("");
+	//outputDebug("Calibrate Touch: ");
+	//outputDebug(calTouchScreen);
+	//outputDebugLn("");
+
+	//if (calTouchScreen == false) {
+
+	//	touch_calibrate(tft);
+	//}
+
+	//// Load calibration data from EEPROM
+
+	//int eeCalYNAddress = 304;					// EEPROM address for touch screen calibration enabled disabled.
+	//int eeCalDataAddress0 = 308;				// EEPROM address for touch screen calibration data.
+	//int eeCalDataAddress1 = 312;				// EEPROM address for touch screen calibration data.
+	//int eeCalDataAddress2 = 316;				// EEPROM address for touch screen calibration data.
+	//int eeCalDataAddress3 = 320;				// EEPROM address for touch screen calibration data.
+	//int eeCalDataAddress4 = 324;				// EEPROM address for touch screen calibration data.
+
+	//EEPROM.get(eeCalYNAddress, calTouchScreen);	// Load touch screen calibration data.
+	//EEPROM.get(eeCalDataAddress0, calData[0]);
+	//EEPROM.get(eeCalDataAddress1, calData[1]);
+	//EEPROM.get(eeCalDataAddress2, calData[2]);
+	//EEPROM.get(eeCalDataAddress3, calData[3]);
+	//EEPROM.get(eeCalDataAddress4, calData[4]);
+
+	//EEPROM.commit();
+
+	// Output calibration data to serial for checking.
+
+	outputDebug("Calibration Data: ");
+
+	for (uint8_t i = 0; i < 5; i++) {
+
+		outputDebug(calData[i]);
+		if (i < 4) outputDebug(", ");
+	}
+
+	// Set calibration
+
+	tft.setTouch(calData);
+	
+	outputDebugLn("");
+
+	// Check WiFi Reset
+
+	bool wiFiReset = digitalRead(wiFiResetPin);
+
+	outputDebugLn("");
+	outputDebug("WiFi Reset: ");
+	outputDebug(wiFiReset);
+	outputDebugLn();
+
+	checkWiFiReset(wiFiReset);
+
+	// Intialize WiFIi
+
+	initialiseWiFi();
+
+	// Initialize time and get the time
+
+	configTime(gmtOffset_sec, daylightOffset_sec, ntpServer);
+	printLocalTime();
+
+	outputDebugLn("");
 
 	// Draw border and buttons at start.
 
@@ -560,9 +569,16 @@ void loop() {
 
 					drawBitmap(tft, BUTTON1_Y + 1, BUTTON1_X + 1, categoriseEvents, BUTTON1_W - 2, BUTTON1_H - 2);
 					tft.drawRect(BUTTON1_X, BUTTON1_Y, BUTTON1_W, BUTTON1_H, WHITE);
-					
+
+					drawBitmap(tft, BUTTON2_Y + 1, BUTTON2_X + 1, manualEntry, BUTTON2_W - 2, BUTTON2_H - 2);
+					tft.drawRect(BUTTON2_X, BUTTON2_Y, BUTTON2_W, BUTTON2_H, WHITE);
+
+					drawBitmap(tft, BUTTON3_Y + 1, BUTTON3_X + 1, deleteLastLine, BUTTON3_W - 2, BUTTON3_H - 2);
+					tft.drawRect(BUTTON3_X, BUTTON3_Y, BUTTON3_W, BUTTON3_H, WHITE);
+
 					populateArrayFromCSV(SD, fileName, dataEntries, maxEntries);
 					updateTable();
+					
 				}
 	
 			}
@@ -642,21 +658,21 @@ void loop() {
 
 				}
 
-			}
+				else {
 
-			else {
+					drawBitmap(tft, BUTTON1_Y + 1, BUTTON1_X + 1, categoriseEvents, BUTTON1_W - 2, BUTTON1_H - 2);
+					tft.drawRect(BUTTON1_X, BUTTON1_Y, BUTTON1_W, BUTTON1_H, WHITE);
 
-				drawBitmap(tft, BUTTON1_Y + 1, BUTTON1_X + 1, categoriseEvents, BUTTON1_W - 2, BUTTON1_H - 2);
-				tft.drawRect(BUTTON1_X, BUTTON1_Y, BUTTON1_W, BUTTON1_H, WHITE);
+					drawBitmap(tft, BUTTON2_Y + 1, BUTTON2_X + 1, manualEntry, BUTTON2_W - 2, BUTTON2_H - 2);
+					tft.drawRect(BUTTON2_X, BUTTON2_Y, BUTTON2_W, BUTTON2_H, WHITE);
 
-				drawBitmap(tft, BUTTON2_Y + 1, BUTTON2_X + 1, manualEntry, BUTTON2_W - 2, BUTTON2_H - 2);
-				tft.drawRect(BUTTON2_X, BUTTON2_Y, BUTTON2_W, BUTTON2_H, WHITE);
+					drawBitmap(tft, BUTTON3_Y + 1, BUTTON3_X + 1, deleteLastLine, BUTTON3_W - 2, BUTTON3_H - 2);
+					tft.drawRect(BUTTON3_X, BUTTON3_Y, BUTTON3_W, BUTTON3_H, WHITE);
 
-				drawBitmap(tft, BUTTON3_Y + 1, BUTTON3_X + 1, deleteLastLine, BUTTON3_W - 2, BUTTON3_H - 2);
-				tft.drawRect(BUTTON3_X, BUTTON3_Y, BUTTON3_W, BUTTON3_H, WHITE);
+					populateArrayFromCSV(SD, fileName, dataEntries, maxEntries);
+					updateTable();
+				}
 
-				populateArrayFromCSV(SD, fileName, dataEntries, maxEntries);
-				updateTable();
 			}
 
 		}
@@ -748,7 +764,7 @@ void loop() {
 					}
 
 					populateArrayFromCSV(SD, fileName, dataEntries, maxEntries);
-					updateTable();
+				 updateTable();
 				}
 
 			}
@@ -865,6 +881,37 @@ void loop() {
 	// Check Arduino Nano BLE Sense is alive
 
 	sensorCheckCall(interruptDetected, interruptCheckPeriod, interruptCount, nanoReset);
+
+	// Automatic daily copy check
+
+	if (millis() - lastAutoCopy >= autoCopyInterval) {
+
+		// Try automatic copy (non-blocking note: copying may take time depending on file size)
+
+		bool copied = createDataCopyAuto(SD, fileName);
+		lastAutoCopy = millis(); // update regardless so we don't retry immediately on failure
+
+		// Optional visual feedback
+
+		//if (copied) {
+		//	tft.fillRect(15, 60, 233, 40, LTRED);
+		//	tft.setFreeFont(&FreeSans9pt7b);
+		//	tft.setTextSize(1);
+		//	tft.setTextColor(DKBLUE);
+		//	tft.setCursor(20, 88);
+		//	tft.print("Daily backup created");
+		//	delay(1500);
+		//}
+
+		//else {
+		//	// you can optionally show failure / retry later
+		//	outputDebugLn("Automatic copy failed.");
+		//}
+	
+		// refresh display/table
+		populateArrayFromCSV(SD, fileName, dataEntries, maxEntries);
+		updateTable();
+	}
 
 } // Close loop
 

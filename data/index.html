@@ -1,120 +1,145 @@
 <!DOCTYPE html>
-
-<html>
+<html lang="en">
 
 <head>
+    <meta charset="utf-8" />
+    <meta content="width=device-width, initial-scale=1, viewport-fit=cover" name="viewport" />
+    <meta content="yes" name="apple-mobile-web-app-capable" />
     <title>Siren Monitor</title>
-    <meta name="viewport" content="width=device-width, initial-scale=1">
     <link rel="icon" type="image/png" href="favicon.png">
-    <link rel="stylesheet" href="https://use.fontawesome.com/releases/v5.7.2/css/all.css"
-          integrity="sha384-fnmOCqbTlWIlj8LyTjo7mOUStjsKC4pOpQbqyi7RrhN7udi9RwhKkMHpvLbHG9Sr"
-          crossorigin="anonymous">
     <link rel="stylesheet" type="text/css" href="style.css">
 </head>
 
 <body>
-    <div class="topnav">
-        <h1>Siren Monitor - Events</h1>
-        <img src="siren.png" width="64" height="64">
-        <br>
+
+    <nav class="wb-nav">
+        <a class="brand" href="/">
+            <svg class="brand-logo" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none" width="36" height="36" aria-label="Workbench"><rect x="4" y="4" width="56" height="56" rx="6" stroke="#0B0C0E" stroke-width="2"/><path d="M14 18 L20 46 L26 28 L32 46 L38 28 L44 46 L50 18" stroke="#2952FF" stroke-width="3" stroke-linejoin="miter"/><circle cx="32" cy="46" r="3" fill="#2952FF"/></svg>
+            <span class="brand-text">
+                <span class="brand-family">workbench</span>
+                <span class="brand-product">Siren Monitor</span>
+            </span>
+        </a>
+        <div class="links">
+            <a href="/" class="active" aria-label="Events" title="Events"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="8" x2="21" y1="6" y2="6"/><line x1="8" x2="21" y1="12" y2="12"/><line x1="8" x2="21" y1="18" y2="18"/><line x1="3" x2="3.01" y1="6" y2="6"/><line x1="3" x2="3.01" y1="12" y2="12"/><line x1="3" x2="3.01" y1="18" y2="18"/></svg><span>Events</span></a>
+        </div>
+    </nav>
+
+    <div class="status-bar">
+        <span class="lbl">Receiver</span>
+        <span class="dots"><span class="wb-dot ok" title="Online"></span></span>
+        <span class="spacer"></span>
+        <span class="readout">Last update <span id="update-time">&mdash;</span></span>
     </div>
-    <div class="content">
-        <div class="card-grid1">
-            <div class="card">
-                <p class="card-title">Event Log</p>
-                <table>
+
+    <div class="container">
+
+        <!-- Event log -->
+        <div class="wb-card">
+            <div class="wb-card-head">
+                <div class="lead">
+                    <span class="wb-eyebrow">Events &middot; log</span>
+                    <h3>Event Log</h3>
+                </div>
+            </div>
+            <table class="wb-table">
+                <thead>
                     <tr>
                         <th>Title</th>
-                        <th>Date</th>
-                        <th>Time</th>
-                        <th>Catagory</th>
-                        <th>Accuracy</th>
+                        <th class="mono">Date</th>
+                        <th class="mono">Time</th>
+                        <th class="mono">Category</th>
+                        <th class="mono">Accuracy</th>
                     </tr>
-                    <tr>
-                        <td><span id="sessionTitleArray0"></span></td>
-                        <td><span id="sessionDateArray0"></span></td>
-                        <td><span id="sessionTimeArray0"></span></td>
-                        <td><span id="sessionCategory0"></span></td>
-                        <td><span id="sessionPercentageArray0"></span></td>
-                    </tr>
-                    <tr>
-                        <td><span id="sessionTitleArray1"></span></td>
-                        <td><span id="sessionDateArray1"></span></td>
-                        <td><span id="sessionTimeArray1"></span></td>
-                        <td><span id="sessionCategory1"></span></td>
-                        <td><span id="sessionPercentageArray1"></span></td>
-                    </tr>
-                    <tr>
-                        <td><span id="sessionTitleArray2"></span></td>
-                        <td><span id="sessionDateArray2"></span></td>
-                        <td><span id="sessionTimeArray2"></span></td>
-                        <td><span id="sessionCategory2"></span></td>
-                        <td><span id="sessionPercentageArray2"></span></td>
-                    </tr>
-                    <tr>
-                        <td><span id="sessionTitleArray3"></span></td>
-                        <td><span id="sessionDateArray3"></span></td>
-                        <td><span id="sessionTimeArray3"></span></td>
-                        <td><span id="sessionCategory3"></span></td>
-                        <td><span id="sessionPercentageArray3"></span></td>
-                    </tr>
-                    <tr>
-                        <td><span id="sessionTitleArray4"></span></td>
-                        <td><span id="sessionDateArray4"></span></td>
-                        <td><span id="sessionTimeArray4"></span></td>
-                        <td><span id="sessionCategory4"></span></td>
-                        <td><span id="sessionPercentageArray4"></span></td>
-                    </tr>
-                    <tr>
-                        <td><span id="sessionTitleArray5"></span></td>
-                        <td><span id="sessionDateArray5"></span></td>
-                        <td><span id="sessionTimeArray5"></span></td>
-                        <td><span id="sessionCategory5"></span></td>
-                        <td><span id="sessionPercentageArray5"></span></td>
-                    </tr>
-                    <tr>
-                        <td><span id="sessionTitleArray6"></span></td>
-                        <td><span id="sessionDateArray6"></span></td>
-                        <td><span id="sessionTimeArray6"></span></td>
-                        <td><span id="sessionCategory6"></span></td>
-                        <td><span id="sessionPercentageArray6"></span></td>
-                    </tr>
-                    <tr>
-                        <td><span id="sessionTitleArray7"></span></td>
-                        <td><span id="sessionDateArray7"></span></td>
-                        <td><span id="sessionTimeArray7"></span></td>
-                        <td><span id="sessionCategory7"></span></td>
-                        <td><span id="sessionPercentageArray7"></span></td>
-                    </tr>
-                    <tr>
-                        <td><span id="sessionTitleArray8"></span></td>
-                        <td><span id="sessionDateArray8"></span></td>
-                        <td><span id="sessionTimeArray8"></span></td>
-                        <td><span id="sessionCategory8"></span></td>
-                        <td><span id="sessionPercentageArray8"></span></td>
-                    </tr>
-                    <tr>
-                        <td><span id="sessionTitleArray9"></span></td>
-                        <td><span id="sessionDateArray9"></span></td>
-                        <td><span id="sessionTimeArray9"></span></td>
-                        <td><span id="sessionCategory9"></span></td>
-                        <td><span id="sessionPercentageArray9"></span></td>
-                    </tr>
-                </table>
-                <p><img src="log.png"></p>
+                </thead>
+                <tbody>
+                    <tr><td><span id="sessionTitleArray0"></span></td><td class="mono"><span id="sessionDateArray0"></span></td><td class="mono"><span id="sessionTimeArray0"></span></td><td class="mono"><span id="sessionCategory0"></span></td><td class="mono"><span id="sessionPercentageArray0"></span></td></tr>
+                    <tr><td><span id="sessionTitleArray1"></span></td><td class="mono"><span id="sessionDateArray1"></span></td><td class="mono"><span id="sessionTimeArray1"></span></td><td class="mono"><span id="sessionCategory1"></span></td><td class="mono"><span id="sessionPercentageArray1"></span></td></tr>
+                    <tr><td><span id="sessionTitleArray2"></span></td><td class="mono"><span id="sessionDateArray2"></span></td><td class="mono"><span id="sessionTimeArray2"></span></td><td class="mono"><span id="sessionCategory2"></span></td><td class="mono"><span id="sessionPercentageArray2"></span></td></tr>
+                    <tr><td><span id="sessionTitleArray3"></span></td><td class="mono"><span id="sessionDateArray3"></span></td><td class="mono"><span id="sessionTimeArray3"></span></td><td class="mono"><span id="sessionCategory3"></span></td><td class="mono"><span id="sessionPercentageArray3"></span></td></tr>
+                    <tr><td><span id="sessionTitleArray4"></span></td><td class="mono"><span id="sessionDateArray4"></span></td><td class="mono"><span id="sessionTimeArray4"></span></td><td class="mono"><span id="sessionCategory4"></span></td><td class="mono"><span id="sessionPercentageArray4"></span></td></tr>
+                    <tr><td><span id="sessionTitleArray5"></span></td><td class="mono"><span id="sessionDateArray5"></span></td><td class="mono"><span id="sessionTimeArray5"></span></td><td class="mono"><span id="sessionCategory5"></span></td><td class="mono"><span id="sessionPercentageArray5"></span></td></tr>
+                    <tr><td><span id="sessionTitleArray6"></span></td><td class="mono"><span id="sessionDateArray6"></span></td><td class="mono"><span id="sessionTimeArray6"></span></td><td class="mono"><span id="sessionCategory6"></span></td><td class="mono"><span id="sessionPercentageArray6"></span></td></tr>
+                    <tr><td><span id="sessionTitleArray7"></span></td><td class="mono"><span id="sessionDateArray7"></span></td><td class="mono"><span id="sessionTimeArray7"></span></td><td class="mono"><span id="sessionCategory7"></span></td><td class="mono"><span id="sessionPercentageArray7"></span></td></tr>
+                    <tr><td><span id="sessionTitleArray8"></span></td><td class="mono"><span id="sessionDateArray8"></span></td><td class="mono"><span id="sessionTimeArray8"></span></td><td class="mono"><span id="sessionCategory8"></span></td><td class="mono"><span id="sessionPercentageArray8"></span></td></tr>
+                    <tr><td><span id="sessionTitleArray9"></span></td><td class="mono"><span id="sessionDateArray9"></span></td><td class="mono"><span id="sessionTimeArray9"></span></td><td class="mono"><span id="sessionCategory9"></span></td><td class="mono"><span id="sessionPercentageArray9"></span></td></tr>
+                </tbody>
+            </table>
+
+            <div class="wb-row" style="gap:8px;margin-top:14px;justify-content:flex-end;flex-wrap:wrap;">
+                <button id="updateCategoriesButton" type="button" class="wb-btn wb-btn-secondary" onclick="triggerUpdateCategories()"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12.586 2.586A2 2 0 0 0 11.172 2H4a2 2 0 0 0-2 2v7.172a2 2 0 0 0 .586 1.414l8.704 8.704a2.426 2.426 0 0 0 3.42 0l6.58-6.58a2.426 2.426 0 0 0 0-3.42z"/><circle cx="7.5" cy="7.5" r=".5" fill="currentColor"/></svg><span>Update Categories</span></button>
+                <button id="deleteLastEntryButton" type="button" class="wb-btn wb-btn-destructive"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6"/><path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg><span>Delete Last Entry</span></button>
+            </div>
+        </div>
+
+        <!-- Manual addition -->
+        <div class="wb-card">
+            <div class="wb-card-head">
+                <div class="lead">
+                    <span class="wb-eyebrow">Events &middot; manual</span>
+                    <h3>Manual Addition</h3>
+                </div>
+            </div>
+            <form id="manualEntryForm" onsubmit="submitManualEntry(); return false;">
+                <div class="entry-grid">
+                    <div class="wb-field">
+                        <span class="wb-lbl">Title</span>
+                        <input type="text" id="titleInput" name="title" class="wb-input" value="Manual" readonly>
+                    </div>
+                    <div class="wb-field">
+                        <span class="wb-lbl">Date</span>
+                        <input type="text" id="dateInput" name="date" class="wb-input mono" placeholder="DD-MM-YYYY"
+                               pattern="^(0[1-9]|[12][0-9]|3[01])-(0[1-9]|1[0-2])-\d{4}$"
+                               title="Please enter a valid date in the format DD-MM-YYYY">
+                    </div>
+                    <div class="wb-field">
+                        <span class="wb-lbl">Time</span>
+                        <input type="text" id="timeInput" name="time" class="wb-input mono" placeholder="HH:MM:SS"
+                               pattern="^([01][0-9]|2[0-3]):[0-5][0-9]:[0-5][0-9]$"
+                               title="Please enter a valid time in the 24-hour format HH:MM:SS">
+                    </div>
+                    <div class="wb-field">
+                        <span class="wb-lbl">Category</span>
+                        <select id="categoryInput" name="category" class="wb-select">
+                            <option value="ME-A">ME-A</option>
+                            <option value="ME-P">ME-P</option>
+                            <option value="ME-F">ME-F</option>
+                            <option value="ME-O">ME-O</option>
+                        </select>
+                    </div>
+                    <div class="wb-field">
+                        <span class="wb-lbl">Accuracy</span>
+                        <input type="text" id="accuracyInput" name="accuracy" class="wb-input mono" value="100%" readonly>
+                    </div>
+                </div>
+                <div class="wb-row" style="margin-top:14px;justify-content:flex-end;">
+                    <button id="submitEntryButton" type="submit" class="wb-btn wb-btn-primary"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14"/><path d="M12 5v14"/></svg><span>Add New Entry</span></button>
+                </div>
+            </form>
+        </div>
+
+    </div>
+
+    <!-- Category update popup (Workbench modal) -->
+    <div id="categoryPopup" class="wb-overlay" style="display:none;">
+        <div class="wb-modal">
+            <span class="wb-eyebrow">Category &middot; update</span>
+            <h3 style="margin:6px 0 14px;">Select New Category</h3>
+            <select id="newCategory" class="wb-select" style="max-width:220px;margin:0 auto;">
+                <option value="A">A</option>
+                <option value="P">P</option>
+                <option value="F">F</option>
+                <option value="O">O</option>
+            </select>
+            <div class="wb-modal-actions">
+                <button id="cancelButton" type="button" class="wb-btn wb-btn-secondary" onclick="closePopup()"><span>Cancel</span></button>
+                <button id="confirmButton" type="button" class="wb-btn wb-btn-primary" onclick="submitCategoryUpdate()"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg><span>Confirm</span></button>
             </div>
         </div>
     </div>
 
     <script src="script.js"></script>
-</body>
 
-<footer>
-    <div>
-        <p style="font-size: 100%;">Last update: <span id="update-time"></span></p>
-        <p style="font-size: 100%;"><b>Siren Monitor 2024</b></p>
-        <p style="font-size: 100%;">Design by Christopher Cooper</p>
-    </div>
-</footer>
+</body>
 
 </html>

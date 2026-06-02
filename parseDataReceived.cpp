@@ -27,8 +27,8 @@ int numEntries = 0;												// Number of entries currently in the array
 unsigned long lastEventTime = 0;								// Time since the last event was recognized
 const unsigned long firstDetectionTimeCheckPeriod = 5000;		// Period to wait before recognizing a new event
 
-unsigned long waitSinceLastEventTime = 0;					// Time since the next event wait period
-const unsigned long waitDetectionPeriod = 10000;			// Period to wait before recognizing a new event
+unsigned long waitSinceLastEventTime = 0;						// Time since the next event wait period
+const unsigned long waitDetectionPeriod = 10000;				// Period to wait before recognizing a new event
 
 /*-----------------------------------------------------------------*/
 
@@ -331,7 +331,7 @@ void populateArrayFromCSV(fs::FS& fs, const char* path, bleSignal* dataEntries, 
 
 		// Read the next line from the file
 
-		String line = file.readStringUntil('\r\n');
+		String line = file.readStringUntil('\n');
 
 		// Parse the line and populate the array
 

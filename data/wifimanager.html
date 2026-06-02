@@ -1,78 +1,76 @@
 <!DOCTYPE html>
-<html>
+<html lang="en">
 
 <head>
+    <meta charset="utf-8" />
+    <meta content="width=device-width, initial-scale=1, viewport-fit=cover" name="viewport" />
+    <meta content="yes" name="apple-mobile-web-app-capable" />
     <title>Wi-Fi Manager</title>
-    <meta name="viewport" content="width=device-width, initial-scale=1">
-    <!-- <link rel="icon" href="data:,"> -->
     <link rel="icon" type="image/png" href="favicon.png">
-    <link rel="stylesheet" href="https://use.fontawesome.com/releases/v5.7.2/css/all.css"
-          integrity="sha384-fnmOCqbTlWIlj8LyTjo7mOUStjsKC4pOpQbqyi7RrhN7udi9RwhKkMHpvLbHG9Sr" crossorigin="anonymous">
     <link rel="stylesheet" type="text/css" href="style.css">
-    <style>
-        /* Add this style to remove border outline */
-        input[type="text"] {
-            border: none;
-        }
-    </style>
 </head>
 
 <body>
-    <div class="topnav">
-        <h1>Wi-Fi Manager</h1>
-        <img src="Siren.png" width="64" height="64">
-        <br>
-    </div>
-    <div class="content">
-        <div class="card-grid1">
-            <div class="card">
-                <p class="card-title">Enter Network Details</p>
-                <form action="/" method="POST">
-                    <table>
-                        <tr>
-                            <th style="background-color: #65b0b6;">Name</th>
-                            <th style="background-color: #65b0b6;">Settings</th>
-                        </tr>
-                        <tr>
-                            <td><label for="ssid">SSID</label></td>
-                            <td> <input type="text" id="ssid" name="ssid" value=""></td>
-                        </tr>
-                        <tr>
-                            <td> <label for="pass">Password</label></td>
-                            <td> <input type="text" id="pass" name="pass" value=""></td>
-                        </tr>
-                        <tr>
-                            <td> <label for="ip">IP Address</label></td>
-                            <td> <input type="text" id="ip" name="ip" value="192.168.1.180"></td>
-                        </tr>
-                        <tr>
-                            <td> <label for="subnet">Subnet Address</label></td>
-                            <td> <input type="text" id="subnet" name="subnet" value="255.255.255.0"></td>
-                        </tr>
-                        <tr>
-                            <td> <label for="gateway">Gateway Address</label></td>
-                            <td> <input type="text" id="gateway" name="gateway" value=""></td>
-                        </tr>
-                        <tr>
-                            <td> <label for="dns">DNS Address</label></td>
-                            <td> <input type="text" id="dns" name="dns" value=""></td>
-                        </tr>
-                        <tr>
-                            <td colspan="2"> <input type="submit" value="Submit"></td>
-                        </tr>
-                    </table>
-                </form>
-                <p></p>
-            </div>
+
+    <nav class="wb-nav">
+        <a class="brand" href="/">
+            <svg class="brand-logo" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none" width="36" height="36" aria-label="Workbench"><rect x="4" y="4" width="56" height="56" rx="6" stroke="#0B0C0E" stroke-width="2"/><path d="M14 18 L20 46 L26 28 L32 46 L38 28 L44 46 L50 18" stroke="#2952FF" stroke-width="3" stroke-linejoin="miter"/><circle cx="32" cy="46" r="3" fill="#2952FF"/></svg>
+            <span class="brand-text">
+                <span class="brand-family">workbench</span>
+                <span class="brand-product">Siren Monitor</span>
+            </span>
+        </a>
+        <div class="links">
+            <a href="/" class="active" aria-label="Network" title="Network"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M12 2a14.5 14.5 0 0 0 0 20 14.5 14.5 0 0 0 0-20"/><path d="M2 12h20"/></svg><span>Network</span></a>
         </div>
+    </nav>
+
+    <div class="container">
+
+        <div class="wb-card">
+            <div class="wb-card-head">
+                <div class="lead">
+                    <span class="wb-eyebrow">Network &middot; setup</span>
+                    <h3>Enter Network Details</h3>
+                </div>
+            </div>
+
+            <form action="/" method="POST">
+                <div class="wb-col" style="gap:14px;">
+                    <div class="wb-field">
+                        <span class="wb-lbl">SSID</span>
+                        <input type="text" id="ssid" name="ssid" class="wb-input" value="">
+                    </div>
+                    <div class="wb-field">
+                        <span class="wb-lbl">Password</span>
+                        <input type="text" id="pass" name="pass" class="wb-input" value="">
+                    </div>
+                    <div class="wb-field">
+                        <span class="wb-lbl">IP Address</span>
+                        <input type="text" id="ip" name="ip" class="wb-input mono" value="192.168.1.180">
+                    </div>
+                    <div class="wb-field">
+                        <span class="wb-lbl">Subnet Address</span>
+                        <input type="text" id="subnet" name="subnet" class="wb-input mono" value="255.255.255.0">
+                    </div>
+                    <div class="wb-field">
+                        <span class="wb-lbl">Gateway Address</span>
+                        <input type="text" id="gateway" name="gateway" class="wb-input mono" value="">
+                    </div>
+                    <div class="wb-field">
+                        <span class="wb-lbl">DNS Address</span>
+                        <input type="text" id="dns" name="dns" class="wb-input mono" value="">
+                    </div>
+                </div>
+
+                <div class="wb-row" style="margin-top:18px;justify-content:flex-end;">
+                    <button type="submit" class="wb-btn wb-btn-primary"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15.2 3a2 2 0 0 1 1.4.6l3.8 3.8a2 2 0 0 1 .6 1.4V19a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2z"/><path d="M17 21v-7a1 1 0 0 0-1-1H8a1 1 0 0 0-1 1v7"/><path d="M7 3v4a1 1 0 0 0 1 1h7"/></svg><span>Save Settings</span></button>
+                </div>
+            </form>
+        </div>
+
     </div>
-    <script src="script.js"></script>
+
 </body>
-<footer>
-    <div>
-        <p style="font-size: 100%;"><b>Siren Monitor 2024</b></p>
-        <p style="font-size: 100%;">Design by Christopher Cooper</p>
-    </div>
-</footer>
 
 </html>

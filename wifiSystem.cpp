@@ -7,9 +7,10 @@
 #include <Arduino.h>
 #include <TFT_eSPI.h>
 #include <AsyncTCP.h>
-#include <ESPAsyncWebSrv.h>
+#include <ESPAsyncWebServer.h>
 #include <ArduinoJson.h>
 #include <ArduinoJson.hpp>
+#include <WiFi.h>
 
 // Local declarations
 
@@ -98,25 +99,25 @@ const long interval = 10000;				// Interval to wait for Wi-Fi connection (millis
 
 void  checkWiFiReset(boolean& wiFiYN) {
 
-// Check if WiFi is to be reset
+	// Check if WiFi is to be reset
 
-if (wiFiYN == false) {
+	if (wiFiYN == false) {
 
-	ssid = "blank";
-	pass = "blank";
-	ip = "blank";
-	subnet = "blank";
-	gateway = "blank";
-	dns = "blank";
+		ssid = "blank";
+		pass = "blank";
+		ip = "blank";
+		subnet = "blank";
+		gateway = "blank";
+		dns = "blank";
 
-	writeFile(SPIFFS, ssidPath, ssid.c_str());
-	writeFile(SPIFFS, passPath, pass.c_str());
-	writeFile(SPIFFS, ipPath, ip.c_str());
-	writeFile(SPIFFS, subnetPath, subnet.c_str());
-	writeFile(SPIFFS, gatewayPath, gateway.c_str());
-	writeFile(SPIFFS, dnsPath, dns.c_str());
+		writeFile(SPIFFS, ssidPath, ssid.c_str());
+		writeFile(SPIFFS, passPath, pass.c_str());
+		writeFile(SPIFFS, ipPath, ip.c_str());
+		writeFile(SPIFFS, subnetPath, subnet.c_str());
+		writeFile(SPIFFS, gatewayPath, gateway.c_str());
+		writeFile(SPIFFS, dnsPath, dns.c_str());
 
-}
+	}
 
 } // Close function
 
@@ -201,6 +202,8 @@ bool initWiFi() {
 		outputDebugLn("STA Failed to configure");
 		return false;
 	}
+
+
 
 	WiFi.begin(ssid.c_str(), pass.c_str());
 	outputDebugLn("Connecting to WiFi...");
@@ -318,44 +321,135 @@ void initialiseWiFi() {
 	if (initWiFi()) {
 
 		// Handle the Web Server in Station Mode and route for root / web page
-
 		server.on("/", HTTP_GET, [](AsyncWebServerRequest* request) {
-
 			request->send(SPIFFS, "/index.html", "text/html");
 			});
 
+		// Serve static files from SPIFFS
 		server.serveStatic("/", SPIFFS, "/");
 
 		// Request for the latest data readings
-
 		server.on("/readings", HTTP_GET, [](AsyncWebServerRequest* request) {
-
 			String json = getJSONReadings();
 			request->send(200, "application/json", json);
 			json = String();
 			});
 
-		events.onConnect([](AsyncEventSourceClient* client) {
+		// Handle form submission to append new entry to SD card
+		server.on("/manual-entry", HTTP_POST, [](AsyncWebServerRequest* request) {
+			bleSignal newEntry;
 
+			// Extract each form field from the request
+			if (request->hasParam("title", true)) {
+				newEntry.title = request->getParam("title", true)->value();
+			}
+			if (request->hasParam("date", true)) {
+				newEntry.date = request->getParam("date", true)->value();
+			}
+			if (request->hasParam("time", true)) {
+				newEntry.time = request->getParam("time", true)->value();
+			}
+			if (request->hasParam("category", true)) {
+				newEntry.category = request->getParam("category", true)->value();
+			}
+			if (request->hasParam("accuracy", true)) {
+				newEntry.percentage = request->getParam("accuracy", true)->value();
+			}
+
+			// Append the entry to the SD Card
+			appendFile(SD, "/data.csv", newEntry);
+
+			// Populate array from CSV
+			populateArrayFromCSV(SD, fileName, dataEntries, maxEntries);
+
+			// Refresh the web server with the updated data
+			updateWebServer();
+
+			// Update table
+			updateTable();
+
+			// Send a success response back to the web client
+			request->send(200, "text/plain", "Entry added successfully");
+			});
+
+		// New route for deleting the last entry in the SD card
+		server.on("/delete-last-entry", HTTP_POST, [](AsyncWebServerRequest* request) {
+
+			// Call deleteLastEntry with SD and fileName
+			(deleteLastEntry(SD, "/data.csv"));
+
+			// Ensure dataEntries is cleared
+			for (int i = 0; i < maxEntries; i++) {
+				dataEntries[i].title = "";
+				dataEntries[i].date = "";
+				dataEntries[i].time = "";
+				dataEntries[i].category = "";
+				dataEntries[i].percentage = "";
+			}
+
+			// Populate array from CSV after deletion
+			populateArrayFromCSV(SD, fileName, dataEntries, maxEntries);
+
+			// Update table
+			updateTable();
+
+			request->send(200, "text/plain", "Last entry deleted successfully.");
+
+			});
+
+		server.on("/update-category", HTTP_POST, [](AsyncWebServerRequest* request) {
+			String category;
+			if (request->hasParam("category", true)) {
+				category = request->getParam("category", true)->value();
+			}
+			else {
+				request->send(400, "text/plain", "Category not specified");
+				return;
+			}
+
+			// Ensure dataEntries is cleared
+			for (int i = 0; i < maxEntries; i++) {
+				dataEntries[i].title = "";
+				dataEntries[i].date = "";
+				dataEntries[i].time = "";
+				dataEntries[i].category = "";
+				dataEntries[i].percentage = "";
+			}
+
+			categorizeWebEntries(SD, "/data.csv", category.c_str());
+
+			// Populate array from CSV after deletion
+			populateArrayFromCSV(SD, fileName, dataEntries, maxEntries);
+
+			// Refresh the web server with the updated data
+			updateWebServer();
+
+			// Update table
+			updateTable();
+
+			request->send(200, "text/plain", "Category updated successfully");
+			});
+
+
+		// Event handling for real-time updates
+		events.onConnect([](AsyncEventSourceClient* client) {
 			if (client->lastId()) {
 				Serial.printf("Client reconnected! Last message ID that it got is: %u\n", client->lastId());
 			}
 			});
-
 		server.addHandler(&events);
 
 		outputDebugLn("");
 		outputDebugLn("Web Server Events Started...");
 		outputDebugLn("");
 
-
+		// Start the server
 		server.begin();
-
 		outputDebugLn("");
 		outputDebugLn("Web Server Started...");
 		outputDebugLn("");
-
 	}
+
 
 	else
 
@@ -375,9 +469,10 @@ void initialiseWiFi() {
 
 		outputDebugLn("Setting AP (Access Point)");
 
-		// NULL sets an open Access Point
+		// Secured WPA2 Access Point. An open (NULL) AP is unreliable with modern
+		// iOS/Android clients ("unable to connect"); a password (8+ chars) fixes it.
 
-		WiFi.softAP("WIFI-MANAGER", NULL);
+		WiFi.softAP("WIFI-MANAGER", "sirenmonitor");
 
 		IPAddress IP = WiFi.softAPIP();
 		outputDebug("AP IP address: ");
@@ -396,7 +491,7 @@ void initialiseWiFi() {
 		server.on("/", HTTP_POST, [](AsyncWebServerRequest* request) {
 			int params = request->params();
 			for (int i = 0; i < params; i++) {
-				AsyncWebParameter* p = request->getParam(i);
+				const AsyncWebParameter* p = request->getParam(i);
 				if (p->isPost()) {
 					// HTTP POST ssid value
 					if (p->name() == PARAM_INPUT_1) {
@@ -500,6 +595,8 @@ void initialiseWiFi() {
 
 			}
 
+			delay(10);	// Yield so the AP/TCP stack and task watchdog stay happy
+
 		}
 
 	}
@@ -514,23 +611,23 @@ String getJSONReadings() {
 
 	// Get siren activity
 
-		DynamicJsonDocument doc(1024); // Adjust size as needed
-		JsonArray readings = doc.createNestedArray("readings");
+	JsonDocument doc;
+	JsonArray readings = doc["readings"].to<JsonArray>();
 
-		for (int i = 0; i < 10; ++i) {
-			JsonObject entry = readings.createNestedObject();
-			entry["title"] = dataEntries[i].title;
-			entry["date"] = dataEntries[i].date;
-			entry["time"] = dataEntries[i].time;
-			entry["category"] = dataEntries[i].category;
-			entry["percentage"] = dataEntries[i].percentage;
-		}
+	for (int i = 0; i < 10; ++i) {
+		JsonObject entry = readings.add<JsonObject>();
+		entry["title"] = dataEntries[i].title;
+		entry["date"] = dataEntries[i].date;
+		entry["time"] = dataEntries[i].time;
+		entry["category"] = dataEntries[i].category;
+		entry["percentage"] = dataEntries[i].percentage;
+	}
 
-		String jsonString;
-		serializeJson(doc, jsonString);
-		return jsonString;
+	String jsonString;
+	serializeJson(doc, jsonString);
+	return jsonString;
 
-}  // Close function.
+}  // Close function
 
 /*-----------------------------------------------------------------*/
 
@@ -547,6 +644,57 @@ void updateWebServer() {
 
 	events.send(message.c_str(), "new_readings", millis());
 
+} // Close function
+
+/*-----------------------------------------------------------------*/
+
+// Add this within the WiFi setup or where server routes are set up
+
+void getWebSiteSubmission() {
+
+	server.on("/manual-entry", HTTP_POST, [](AsyncWebServerRequest* request) {
+		bleSignal newEntry;
+
+		// Check for each form field and assign it to the newEntry struct
+		if (request->hasParam("title", true)) {
+			newEntry.title = request->getParam("title", true)->value();
+		}
+		if (request->hasParam("date", true)) {
+			newEntry.date = request->getParam("date", true)->value();
+		}
+		if (request->hasParam("time", true)) {
+			newEntry.time = request->getParam("time", true)->value();
+		}
+		if (request->hasParam("category", true)) {
+			newEntry.category = request->getParam("category", true)->value();
+		}
+		if (request->hasParam("accuracy", true)) {
+			newEntry.percentage = request->getParam("accuracy", true)->value();
+		}
+
+		// Append to the SD Card
+		appendFile(SD, "/data.csv", newEntry); // Adjust path as needed
+
+		// Refresh the web server with updated data from SD card
+		updateWebServer();
+
+		// Send response back to the web client
+		request->send(200, "text/plain", "Entry added successfully");
+		});
+
+	// Add this new route for serving the current date and time
+	server.on("/time", HTTP_GET, [](AsyncWebServerRequest* request){
+		time_t now;
+		struct tm timeinfo;
+		time(&now);
+		localtime_r(&now, &timeinfo);
+		char buf[32];
+		// return date and time as JSON: { "date":"DD-MM-YYYY", "time":"HH:MM:SS" }
+		snprintf(buf, sizeof(buf), "{\"date\":\"%02d-%02d-%04d\",\"time\":\"%02d:%02d:%02d\"}",
+				 timeinfo.tm_mday, timeinfo.tm_mon + 1, timeinfo.tm_year + 1900,
+				 timeinfo.tm_hour, timeinfo.tm_min, timeinfo.tm_sec);
+		request->send(200, "application/json", String(buf));
+	});
 } // Close function
 
 /*-----------------------------------------------------------------*/

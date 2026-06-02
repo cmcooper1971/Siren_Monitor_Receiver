@@ -58,7 +58,7 @@ String readFile(fs::FS& fs, const char* path) {
 
 	while (file.available()) {
 
-		fileContent = file.readStringUntil('\r\n');
+		fileContent = file.readStringUntil('\n');
 		break;
 	}
 
@@ -258,85 +258,97 @@ String toCSVLine(const bleSignal& data) {
 
 String waitForCategorySelection() {
 
-	// Implement this function to handle user input for category selection
-
-	// Check for touch data
-
 	uint16_t x, y;		// variables for touch data.
 
+	// 1) If the screen is currently being touched, wait until the touch is released
+	unsigned long releaseStart = millis();
 	while (tft.getTouch(&x, &y)) {
-
-		// Button one
-
-		if ((x > BUTTON1_X) && (x < (BUTTON1_X + BUTTON1_W))) {
-			if ((y > BUTTON1_Y) && (y <= (BUTTON1_Y + BUTTON1_H))) {
-
-				playTone(buzzerP, buzzerF, buzzerD);
-
-				outputDebugLn("");
-				outputDebug("Button 1 pressed - P Returned");
-				outputDebugLn("");
-
-				return "P";
-
-			}
-
-		}
-
-		// Button two
-
-		if ((x > BUTTON2_X) && (x < (BUTTON2_X + BUTTON2_W))) {
-			if ((y > BUTTON2_Y) && (y <= (BUTTON2_Y + BUTTON2_H))) {
-
-				playTone(buzzerP, buzzerF, buzzerD);
-
-				outputDebugLn("");
-				outputDebug("Button 2 pressed - A Returned");
-				outputDebugLn("");
-
-				return "A";
-
-			}
-
-
-		}
-
-		// Button three
-
-		if ((x > BUTTON3_X) && (x < (BUTTON3_X + BUTTON3_W))) {
-			if ((y > BUTTON3_Y) && (y <= (BUTTON3_Y + BUTTON3_H))) {
-
-				playTone(buzzerP, buzzerF, buzzerD);
-
-				outputDebugLn("");
-				outputDebug("Button 3 hit - F Returned");
-				outputDebugLn("");
-
-				return "F";
-
-			}
-
-		}
-
-		// Button four
-
-		if ((x > BUTTON4_X) && (x < (BUTTON4_X + BUTTON4_W))) {
-			if ((y > BUTTON4_Y) && (y <= (BUTTON4_Y + BUTTON4_H))) {
-
-				playTone(buzzerP, buzzerF, buzzerD);
-
-				outputDebugLn("");
-				outputDebug("Button 4 hit - O Returned");
-				outputDebugLn("");
-
-				return "O";
-
-			}
-
-		}
-
+		// avoid blocking forever
+		if (millis() - releaseStart > 2000) break;
+		delay(10);
 	}
 
+	// 2) Wait for a new touch (user response). Use a timeout to avoid blocking forever.
+	const unsigned long timeout = 15000; // ms - adjust as needed
+	unsigned long start = millis();
+	while (millis() - start < timeout) {
+		if (tft.getTouch(&x, &y)) {
+			// Debounce: small delay then read again to stabilise
+			delay(30);
+			if (!tft.getTouch(&x, &y)) continue;
+
+			// Button one = P (Police)
+			if ((x > BUTTON1_X) && (x < (BUTTON1_X + BUTTON1_W))) {
+				if ((y > BUTTON1_Y) && (y <= (BUTTON1_Y + BUTTON1_H))) {
+					playTone(buzzerP, buzzerF, buzzerD);
+					outputDebugLn("");
+					outputDebug("Button 1 pressed - P Returned");
+					outputDebugLn("");
+					// hide selection buttons
+					tft.fillRect(BUTTON1_X, BUTTON1_Y, BUTTON1_W, BUTTON1_H, WHITE);
+					tft.fillRect(BUTTON2_X, BUTTON2_Y, BUTTON2_W, BUTTON2_H, WHITE);
+					tft.fillRect(BUTTON3_X, BUTTON3_Y, BUTTON3_W, BUTTON3_H, WHITE);
+					tft.fillRect(BUTTON4_X, BUTTON4_Y, BUTTON4_W, BUTTON4_H, WHITE);
+					return "P";
+				}
+			}
+
+			// Button two = A (Ambulance)
+			if ((x > BUTTON2_X) && (x < (BUTTON2_X + BUTTON2_W))) {
+				if ((y > BUTTON2_Y) && (y <= (BUTTON2_Y + BUTTON2_H))) {
+					playTone(buzzerP, buzzerF, buzzerD);
+					outputDebugLn("");
+					outputDebug("Button 2 pressed - A Returned");
+					outputDebugLn("");
+					tft.fillRect(BUTTON1_X, BUTTON1_Y, BUTTON1_W, BUTTON1_H, WHITE);
+					tft.fillRect(BUTTON2_X, BUTTON2_Y, BUTTON2_W, BUTTON2_H, WHITE);
+					tft.fillRect(BUTTON3_X, BUTTON3_Y, BUTTON3_W, BUTTON3_H, WHITE);
+					tft.fillRect(BUTTON4_X, BUTTON4_Y, BUTTON4_W, BUTTON4_H, WHITE);
+					return "A";
+				}
+			}
+
+			// Button three = F (Fire)
+			if ((x > BUTTON3_X) && (x < (BUTTON3_X + BUTTON3_W))) {
+				if ((y > BUTTON3_Y) && (y <= (BUTTON3_Y + BUTTON3_H))) {
+					playTone(buzzerP, buzzerF, buzzerD);
+					outputDebugLn("");
+					outputDebug("Button 3 hit - F Returned");
+					outputDebugLn("");
+					tft.fillRect(BUTTON1_X, BUTTON1_Y, BUTTON1_W, BUTTON1_H, WHITE);
+					tft.fillRect(BUTTON2_X, BUTTON2_Y, BUTTON2_W, BUTTON2_H, WHITE);
+					tft.fillRect(BUTTON3_X, BUTTON3_Y, BUTTON3_W, BUTTON3_H, WHITE);
+					tft.fillRect(BUTTON4_X, BUTTON4_Y, BUTTON4_W, BUTTON4_H, WHITE);
+					return "F";
+				}
+			}
+
+			// Button four = O (Other / False positive)
+			if ((x > BUTTON4_X) && (x < (BUTTON4_X + BUTTON4_W))) {
+				if ((y > BUTTON4_Y) && (y <= (BUTTON4_Y + BUTTON4_H))) {
+					playTone(buzzerP, buzzerF, buzzerD);
+					outputDebugLn("");
+					outputDebug("Button 4 hit - O Returned");
+					outputDebugLn("");
+					tft.fillRect(BUTTON1_X, BUTTON1_Y, BUTTON1_W, BUTTON1_H, WHITE);
+					tft.fillRect(BUTTON2_X, BUTTON2_Y, BUTTON2_W, BUTTON2_H, WHITE);
+					tft.fillRect(BUTTON3_X, BUTTON3_Y, BUTTON3_W, BUTTON3_H, WHITE);
+					tft.fillRect(BUTTON4_X, BUTTON4_Y, BUTTON4_W, BUTTON4_H, WHITE);
+					return "O";
+				}
+			}
+
+			// If touch was elsewhere, ignore and keep waiting until timeout
+		}
+		delay(20);
+	}
+
+	// Timeout: hide selection buttons and return empty to indicate cancel
+	tft.fillRect(BUTTON1_X, BUTTON1_Y, BUTTON1_W, BUTTON1_H, WHITE);
+	tft.fillRect(BUTTON2_X, BUTTON2_Y, BUTTON2_W, BUTTON2_H, WHITE);
+	tft.fillRect(BUTTON3_X, BUTTON3_Y, BUTTON3_W, BUTTON3_H, WHITE);
+	tft.fillRect(BUTTON4_X, BUTTON4_Y, BUTTON4_W, BUTTON4_H, WHITE);
+	return "";
 } // Close function
 
 /*-----------------------------------------------------------------*/
@@ -501,6 +513,68 @@ void categorizeEntries(fs::FS& fs, const char* path) {
 
 /*-----------------------------------------------------------------*/
 
+void categorizeWebEntries(fs::FS& fs, const char* path, const char* newCategory) {
+	String lineEnding = "\r\n";
+	File readFile = fs.open(path, FILE_READ);
+
+	if (!readFile) {
+		Serial.println("Failed to open file for reading.");
+		return;
+	}
+
+	String tempPath = String(path) + ".tmp";
+	File writeFile = fs.open(tempPath.c_str(), FILE_WRITE);
+
+	if (!writeFile) {
+		Serial.println("Failed to open temporary file for writing.");
+		readFile.close();
+		return;
+	}
+
+	bool updated = false;
+
+	while (readFile.available()) {
+		String line = readFile.readStringUntil('%');
+
+		if (!updated) {
+			bleSignal data = parseCSVLine(line);
+
+			if (data.category == "U") {
+				// Update the category
+				data.category = newCategory;
+				line = lineEnding + toCSVLine(data);  // Convert updated struct back to CSV
+				updated = true;  // Mark as updated to stop after the first "U"
+			}
+		}
+
+		writeFile.print(line + '%');
+
+		if (updated) {
+			break;  // Stop after updating the first "U"
+		}
+	}
+
+	// Copy the remaining content to the temp file if available
+	while (readFile.available()) {
+		writeFile.write(readFile.read());
+	}
+
+	readFile.close();
+	writeFile.close();
+
+	// Replace original file with the updated one
+	if (updated) {
+		fs.remove(path);
+		fs.rename(tempPath.c_str(), path);
+	}
+	else {
+		fs.remove(tempPath.c_str());
+	}
+
+} // Close function
+
+/*-----------------------------------------------------------------*/
+
 // Function to add a manual entry to the CSV file
 
 void addManualEntry(fs::FS& fs, const char* path) {
@@ -595,6 +669,54 @@ bool createDataCopy(fs::FS& fs, const char* path) {
 	}
 
 	else return false;
+
+} // Close function
+
+/*-----------------------------------------------------------------*/
+
+// Automatic data copy (no confirmation prompt)
+
+bool createDataCopyAuto(fs::FS& fs, const char* path) {
+
+	// Find next filename: path is e.g. "/data.csv"
+	int counter = 1;
+	String baseFilename = path;
+	baseFilename.replace(".csv", "");  // Remove the .csv extension to append numbers
+	String newFilename = baseFilename + String(counter) + ".csv";
+
+	// Increment until unused name found
+	while (fs.exists(newFilename.c_str())) {
+		counter++;
+		newFilename = baseFilename + String(counter) + ".csv";
+	}
+
+	// Open source file
+	File originalFile = fs.open(path, FILE_READ);
+	if (!originalFile) {
+		outputDebugLn("createDataCopyAuto: Failed to open original file for reading.");
+		return false;
+	}
+
+	// Create destination
+	File newFile = fs.open(newFilename.c_str(), FILE_WRITE);
+	if (!newFile) {
+		outputDebugLn("createDataCopyAuto: Failed to open new file for writing.");
+		originalFile.close();
+		return false;
+	}
+
+	// Copy contents
+	while (originalFile.available()) {
+		newFile.write(originalFile.read());
+	}
+
+	originalFile.close();
+	newFile.close();
+
+	outputDebug("createDataCopyAuto: File copied to: ");
+	outputDebugLn(newFilename);
+
+	return true;
 
 } // Close function
 

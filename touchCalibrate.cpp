@@ -13,7 +13,7 @@
 #include "Free_Fonts.h"
 #include "touchCalibrate.h"
 
-#define DEBUG 0
+#define DEBUG 1
 
 #if DEBUG==1
 #define outputDebug(x); Serial.print(x);

@@ -81,6 +81,8 @@ String waitForCategorySelection();
 
 void categorizeEntries(fs::FS& fs, const char* path);
 
+void categorizeWebEntries(fs::FS& fs, const char* path, const char* newCategory);
+
 // Add manual entry
 
 void addManualEntry(fs::FS& fs, const char* path);
@@ -88,6 +90,9 @@ void addManualEntry(fs::FS& fs, const char* path);
 // Create CSV file copy
 
 bool createDataCopy(fs::FS& fs, const char* path);
+
+// New: automatic data copy without user confirmation
+bool createDataCopyAuto(fs::FS& fs, const char* path);
 
 // Delete last entry
 

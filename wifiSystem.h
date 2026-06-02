@@ -21,5 +21,7 @@ String getJSONReadings();
 
 void updateWebServer();
 
+void getWebSiteSubmission();
+
 #endif
 

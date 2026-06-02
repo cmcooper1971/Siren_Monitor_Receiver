@@ -105,6 +105,9 @@
     <ClInclude Include="wifiSystem.h">
       <Filter>Header Files</Filter>
     </ClInclude>
+    <ClInclude Include="__vm\.Siren_Monitor_Receiver_Web_Updatable.vsarduino.h">
+      <Filter>Header Files</Filter>
+    </ClInclude>
   </ItemGroup>
   <ItemGroup>
     <Image Include="data\favicon.png">

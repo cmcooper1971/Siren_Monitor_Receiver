@@ -369,3 +369,15 @@ MigrationBackup/
 FodyWeavers.xsd
 
 /Swear_Box/CppProperties.json
+
+# Pre-edit backups created by Claude (recoverable working copies, not history)
+data/original_files_pre_claude/
+
+# Build output & toolchain caches — regenerable from source, never source of truth
+build/
+.pio/
+*.ino.*.bin
+
+# Editor / agent local config
+.vscode/
+.claude/
