@@ -14,6 +14,8 @@
 #include "fileOperations.h"
 #include "csvLog.h"
 #include "mainDisplay.h"
+#include "drawBitmap.h"
+#include "icons.h"
 
 // Debug serial prints
 
@@ -154,7 +156,7 @@ bool createCSVFile(const char* fileName) {
 
 		// Write header to the file
 
-		file.println("Test,01-01-2024,00:00:00,M,100%");
+		file.println("Test,01-01-2024,00:00:00,M,100%,O");
 		file.close();
 		return true;
 	}
@@ -217,107 +219,96 @@ bool appendFile(fs::FS& fs, const char* path, bleSignal newData) {
 
 String toCSVLine(const bleSignal& data) {
 
-	return data.title + "," + data.date + "," + data.time + "," + data.category + "," + data.percentage;
+	return data.title + "," + data.date + "," + data.time + "," + data.category + "," + data.percentage + "," + data.direction;
 
 } // Close function
 
 /*-----------------------------------------------------------------*/
 
-// Wait for category selection
+// Wait for one of the four buttons. letters has the letter to return for each button, with a
+// space for a button not in use. Returns an empty string if nothing is pressed in time
 
-String waitForCategorySelection() {
+static String waitForSelection(const char* letters) {
+
+	static const int buttonX[4] = { BUTTON1_X, BUTTON2_X, BUTTON3_X, BUTTON4_X };
+	static const int buttonY[4] = { BUTTON1_Y, BUTTON2_Y, BUTTON3_Y, BUTTON4_Y };
+	static const int buttonW[4] = { BUTTON1_W, BUTTON2_W, BUTTON3_W, BUTTON4_W };
+	static const int buttonH[4] = { BUTTON1_H, BUTTON2_H, BUTTON3_H, BUTTON4_H };
 
 	uint16_t x, y;		// variables for touch data.
+	String selection = "";
 
 	// 1) If the screen is currently being touched, wait until the touch is released
+
 	unsigned long releaseStart = millis();
+
 	while (tft.getTouch(&x, &y)) {
-		// avoid blocking forever
-		if (millis() - releaseStart > 2000) break;
+		if (millis() - releaseStart > 2000) break;		// avoid blocking forever
 		delay(10);
 	}
 
 	// 2) Wait for a new touch (user response). Use a timeout to avoid blocking forever.
+
 	const unsigned long timeout = 15000; // ms - adjust as needed
 	unsigned long start = millis();
-	while (millis() - start < timeout) {
+
+	while (selection.isEmpty() && millis() - start < timeout) {
+
 		if (tft.getTouch(&x, &y)) {
+
 			// Debounce: small delay then read again to stabilise
+
 			delay(30);
 			if (!tft.getTouch(&x, &y)) continue;
 
-			// Button one = P (Police)
-			if ((x > BUTTON1_X) && (x < (BUTTON1_X + BUTTON1_W))) {
-				if ((y > BUTTON1_Y) && (y <= (BUTTON1_Y + BUTTON1_H))) {
+			for (int i = 0; i < 4; i++) {
+
+				if (letters[i] != ' ' &&
+					x > buttonX[i] && x < buttonX[i] + buttonW[i] &&
+					y > buttonY[i] && y <= buttonY[i] + buttonH[i]) {
+
 					playTone(buzzerP, buzzerF, buzzerD);
-					outputDebugLn("");
-					outputDebug("Button 1 pressed - P Returned");
-					outputDebugLn("");
-					// hide selection buttons
-					tft.fillRect(BUTTON1_X, BUTTON1_Y, BUTTON1_W, BUTTON1_H, WHITE);
-					tft.fillRect(BUTTON2_X, BUTTON2_Y, BUTTON2_W, BUTTON2_H, WHITE);
-					tft.fillRect(BUTTON3_X, BUTTON3_Y, BUTTON3_W, BUTTON3_H, WHITE);
-					tft.fillRect(BUTTON4_X, BUTTON4_Y, BUTTON4_W, BUTTON4_H, WHITE);
-					return "P";
+					selection = String(letters[i]);
+					break;
 				}
 			}
-
-			// Button two = A (Ambulance)
-			if ((x > BUTTON2_X) && (x < (BUTTON2_X + BUTTON2_W))) {
-				if ((y > BUTTON2_Y) && (y <= (BUTTON2_Y + BUTTON2_H))) {
-					playTone(buzzerP, buzzerF, buzzerD);
-					outputDebugLn("");
-					outputDebug("Button 2 pressed - A Returned");
-					outputDebugLn("");
-					tft.fillRect(BUTTON1_X, BUTTON1_Y, BUTTON1_W, BUTTON1_H, WHITE);
-					tft.fillRect(BUTTON2_X, BUTTON2_Y, BUTTON2_W, BUTTON2_H, WHITE);
-					tft.fillRect(BUTTON3_X, BUTTON3_Y, BUTTON3_W, BUTTON3_H, WHITE);
-					tft.fillRect(BUTTON4_X, BUTTON4_Y, BUTTON4_W, BUTTON4_H, WHITE);
-					return "A";
-				}
-			}
-
-			// Button three = F (Fire)
-			if ((x > BUTTON3_X) && (x < (BUTTON3_X + BUTTON3_W))) {
-				if ((y > BUTTON3_Y) && (y <= (BUTTON3_Y + BUTTON3_H))) {
-					playTone(buzzerP, buzzerF, buzzerD);
-					outputDebugLn("");
-					outputDebug("Button 3 hit - F Returned");
-					outputDebugLn("");
-					tft.fillRect(BUTTON1_X, BUTTON1_Y, BUTTON1_W, BUTTON1_H, WHITE);
-					tft.fillRect(BUTTON2_X, BUTTON2_Y, BUTTON2_W, BUTTON2_H, WHITE);
-					tft.fillRect(BUTTON3_X, BUTTON3_Y, BUTTON3_W, BUTTON3_H, WHITE);
-					tft.fillRect(BUTTON4_X, BUTTON4_Y, BUTTON4_W, BUTTON4_H, WHITE);
-					return "F";
-				}
-			}
-
-			// Button four = O (Other / False positive)
-			if ((x > BUTTON4_X) && (x < (BUTTON4_X + BUTTON4_W))) {
-				if ((y > BUTTON4_Y) && (y <= (BUTTON4_Y + BUTTON4_H))) {
-					playTone(buzzerP, buzzerF, buzzerD);
-					outputDebugLn("");
-					outputDebug("Button 4 hit - O Returned");
-					outputDebugLn("");
-					tft.fillRect(BUTTON1_X, BUTTON1_Y, BUTTON1_W, BUTTON1_H, WHITE);
-					tft.fillRect(BUTTON2_X, BUTTON2_Y, BUTTON2_W, BUTTON2_H, WHITE);
-					tft.fillRect(BUTTON3_X, BUTTON3_Y, BUTTON3_W, BUTTON3_H, WHITE);
-					tft.fillRect(BUTTON4_X, BUTTON4_Y, BUTTON4_W, BUTTON4_H, WHITE);
-					return "O";
-				}
-			}
-
-			// If touch was elsewhere, ignore and keep waiting until timeout
 		}
+
 		delay(20);
 	}
 
-	// Timeout: hide selection buttons and return empty to indicate cancel
-	tft.fillRect(BUTTON1_X, BUTTON1_Y, BUTTON1_W, BUTTON1_H, WHITE);
-	tft.fillRect(BUTTON2_X, BUTTON2_Y, BUTTON2_W, BUTTON2_H, WHITE);
-	tft.fillRect(BUTTON3_X, BUTTON3_Y, BUTTON3_W, BUTTON3_H, WHITE);
-	tft.fillRect(BUTTON4_X, BUTTON4_Y, BUTTON4_W, BUTTON4_H, WHITE);
-	return "";
+	// Hide selection buttons
+
+	for (int i = 0; i < 4; i++) {
+		tft.fillRect(buttonX[i], buttonY[i], buttonW[i], buttonH[i], WHITE);
+	}
+
+	return selection;
+
+} // Close function
+
+/*-----------------------------------------------------------------*/
+
+// Wait for category selection: Police, Ambulance, Fire or Other (false positive)
+
+String waitForCategorySelection() {
+
+	return waitForSelection("PAFO");
+
+} // Close function
+
+/*-----------------------------------------------------------------*/
+
+// Draw the direction buttons and wait for selection: East, West or Other (not known)
+
+String waitForDirectionSelection() {
+
+	drawBitmap(tft, BUTTON1_Y + 1, BUTTON1_X + 1, directionEast, BUTTON1_W - 2, BUTTON1_H - 2);
+	drawBitmap(tft, BUTTON2_Y + 1, BUTTON2_X + 1, directionWest, BUTTON2_W - 2, BUTTON2_H - 2);
+	drawBitmap(tft, BUTTON4_Y + 1, BUTTON4_X + 1, falsePositive, BUTTON4_W - 2, BUTTON4_H - 2);
+
+	return waitForSelection("EW O");
+
 } // Close function
 
 /*-----------------------------------------------------------------*/
@@ -327,9 +318,9 @@ String waitForCategorySelection() {
 void categorizeEntries(fs::FS& fs, const char* path) {
 
 	bleSignal data;
-	uint32_t offset;
+	uint32_t categoryAt, directionAt;
 
-	if (csvFindUncategorised(fs, path, data, offset)) {
+	if (csvFindUncategorised(fs, path, data, categoryAt, directionAt)) {
 
 		// Print the original data
 		outputDebugLn("");
@@ -380,13 +371,34 @@ void categorizeEntries(fs::FS& fs, const char* path) {
 		tft.setCursor(130, 168);
 		tft.println(data.percentage);
 
-		// Update the category. Nothing is returned if no button was pressed in time
+		tft.setCursor(20, 188);
+		tft.print("Direction:");
+		tft.setCursor(130, 188);
+		tft.println(data.direction);
+
+		// Both must be chosen. If either times out nothing is saved, so the entry stays as "U"
 
 		String category = waitForCategorySelection();
 
-		if (category.length() == 1) {
+		if (!category.isEmpty()) {
 
-			csvSetCategory(fs, path, offset, category[0]);
+			// Show the choice made, and ask for the direction
+
+			tft.fillRect(125, 133, 120, 20, WHITE);
+			tft.setCursor(130, 148);
+			tft.print(category);
+
+			tft.fillRect(13, 12, 145, 20, WHITE);
+			tft.setTextColor(BLACK);
+			tft.setCursor(13, 26);
+			tft.print("Set Direction");
+
+			String direction = waitForDirectionSelection();
+
+			if (!direction.isEmpty()) {
+
+				csvSetEntry(fs, path, categoryAt, directionAt, category[0], direction[0]);
+			}
 		}
 
 	}
@@ -413,20 +425,21 @@ void categorizeEntries(fs::FS& fs, const char* path) {
 
 // Update the oldest uncategorised entry from the web page
 
-bool categorizeWebEntries(fs::FS& fs, const char* path, char newCategory) {
+bool categorizeWebEntries(fs::FS& fs, const char* path, char newCategory, char newDirection) {
 
 	bleSignal data;
-	uint32_t offset;
+	uint32_t categoryAt, directionAt;
 
-	return csvFindUncategorised(fs, path, data, offset) && csvSetCategory(fs, path, offset, newCategory);
+	return csvFindUncategorised(fs, path, data, categoryAt, directionAt) &&
+		csvSetEntry(fs, path, categoryAt, directionAt, newCategory, newDirection);
 
 } // Close function
 
 /*-----------------------------------------------------------------*/
 
-// Function to add a manual entry to the CSV file
+// Function to add a manual entry to the CSV file. Returns false if cancelled
 
-void addManualEntry(fs::FS& fs, const char* path) {
+bool addManualEntry(fs::FS& fs, const char* path) {
 
 	// Get current time and date
 
@@ -438,7 +451,17 @@ void addManualEntry(fs::FS& fs, const char* path) {
 
 	String tempCat = waitForCategorySelection();
 
-	String newEntry = "Manual," + String(timeBuffer) + ",ME-" + tempCat + ",100%";
+	if (tempCat.isEmpty()) return false;
+
+	tft.fillRect(15, 60, 233, 40, LTRED);
+	tft.setCursor(50, 88);
+	tft.print("Select direction");
+
+	String tempDir = waitForDirectionSelection();
+
+	if (tempDir.isEmpty()) return false;
+
+	String newEntry = "Manual," + String(timeBuffer) + ",ME-" + tempCat + ",100%," + tempDir;
 
 	// Open the file in append mode
 
@@ -447,16 +470,18 @@ void addManualEntry(fs::FS& fs, const char* path) {
 	if (!file) {
 
 		Serial.println("Failed to open file for appending.");
-		return;
+		return false;
 
 	}
 
 	// Append the new entry
 
-	file.println(newEntry);
+	bool ok = file.println(newEntry) > 0;
 	file.close();
 
 	Serial.println("Manual entry added: " + newEntry);
+
+	return ok;
 
 } // Close function
 

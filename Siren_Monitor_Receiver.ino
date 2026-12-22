@@ -268,6 +268,10 @@ void setup() {
 
 	csvRecover(SD, fileName);
 
+	// Add the direction column if the log is from older firmware
+
+	csvAddDirection(SD, fileName);
+
 	// Check if CSV file exists
 
 	if (!SD.exists(fileName)) {
@@ -629,7 +633,7 @@ void loop() {
 					drawBitmap(tft, BUTTON4_Y + 1, BUTTON4_X + 1, falsePositive, BUTTON4_W - 2, BUTTON4_H - 2);
 					tft.drawRect(BUTTON4_X, BUTTON4_Y, BUTTON4_W, BUTTON4_H, WHITE);
 
-					addManualEntry(SD, fileName);
+					bool added = addManualEntry(SD, fileName);
 
 					drawBitmap(tft, BUTTON1_Y + 1, BUTTON1_X + 1, categoriseEvents, BUTTON1_W - 2, BUTTON1_H - 2);
 					tft.drawRect(BUTTON1_X, BUTTON1_Y, BUTTON1_W, BUTTON1_H, WHITE);
@@ -650,7 +654,7 @@ void loop() {
 					tft.setTextSize(1);
 					tft.setTextColor(DKBLUE);
 					tft.setCursor(25, 88);
-					tft.print("Manual entry added");
+					tft.print(added ? "Manual entry added" : "Entry cancelled");
 
 					delay(1500);
 

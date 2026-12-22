@@ -3,7 +3,9 @@
 //
 // Rows are changed in place rather than by rewriting the whole file, so there is no
 // moment at which the log does not exist on the card, and the time taken by an edit
-// does not depend on a full rewrite.
+// does not depend on a full rewrite. The one exception is csvAddDirection().
+//
+// Row format: title,date,time,category,percentage,direction
 //
 
 #include <unistd.h>					// truncate()
@@ -15,7 +17,92 @@ static char ioBuffer[TAIL_SIZE + 1];		// Shared, as only loop() uses these funct
 
 /*-----------------------------------------------------------------*/
 
-// Split a row into its five fields
+// Reads a file one row at a time, using ioBuffer
+
+class RowReader {
+
+public:
+
+	RowReader(File& file) : file(file) {}
+
+	// start is the position of the row in the file. The line ending is not included
+
+	bool next(String& row, uint32_t& start) {
+
+		row = "";
+		start = position;
+
+		while (true) {
+
+			if (used == length) {
+				length = file.read((uint8_t*)ioBuffer, TAIL_SIZE);
+				used = 0;
+				if (length == 0) return row.length() > 0;
+			}
+
+			const char* from = ioBuffer + used;
+			const char* newLine = (const char*)memchr(from, '\n', length - used);
+			size_t count = newLine ? newLine - from : length - used;
+
+			row.concat(from, count);
+			used += count;
+			position += count;
+
+			if (newLine) {
+				used++;
+				position++;
+				return true;
+			}
+		}
+	}
+
+private:
+
+	File& file;
+	size_t length = 0;
+	size_t used = 0;
+	uint32_t position = 0;
+};
+
+/*-----------------------------------------------------------------*/
+
+static int countCommas(const String& row) {
+
+	int count = 0;
+
+	for (const char* c = row.c_str(); *c; c++) if (*c == ',') count++;
+
+	return count;
+
+} // Close function
+
+/*-----------------------------------------------------------------*/
+
+// Find where a field's letter is in a row. Returns -1 unless the field is a single letter
+
+static int letterPosition(const String& row, int field) {
+
+	int found = -1;
+
+	for (int i = 0; row.c_str()[i]; i++) {
+
+		char c = row.c_str()[i];
+
+		if (c == ',') field--;
+
+		else if (field == 0 && !isspace((unsigned char)c)) {
+			if (found >= 0) return -1;
+			found = i;
+		}
+	}
+
+	return found;
+
+} // Close function
+
+/*-----------------------------------------------------------------*/
+
+// Split a row into its fields
 
 static bool parseRow(const String& line, bleSignal& data) {
 
@@ -30,13 +117,18 @@ static bool parseRow(const String& line, bleSignal& data) {
 	data.date = line.substring(c1 + 1, c2);
 	data.time = line.substring(c2 + 1, c3);
 	data.category = line.substring(c3 + 1, c4);
-	data.percentage = line.substring(c4 + 1);
+
+	int c5 = line.indexOf(',', c4 + 1);
+
+	data.percentage = (c5 < 0) ? line.substring(c4 + 1) : line.substring(c4 + 1, c5);
+	data.direction = (c5 < 0) ? String("O") : line.substring(c5 + 1);
 
 	data.title.trim();
 	data.date.trim();
 	data.time.trim();
 	data.category.trim();
 	data.percentage.trim();
+	data.direction.trim();
 
 	return true;
 
@@ -114,68 +206,27 @@ int csvReadLatest(fs::FS& fs, const char* path, bleSignal* entries, int maxRows)
 
 /*-----------------------------------------------------------------*/
 
-bool csvFindUncategorised(fs::FS& fs, const char* path, bleSignal& entry, uint32_t& offset) {
+bool csvFindUncategorised(fs::FS& fs, const char* path, bleSignal& entry, uint32_t& categoryAt, uint32_t& directionAt) {
 
 	File file = fs.open(path, FILE_READ);
 
 	if (!file) return false;
 
-	String line;
-	uint32_t position = 0;			// File position of the byte being looked at
-	uint32_t rowNumber = 0;
-	bool headerPresent = false;
-	int commas = 0;					// Commas so far in this row
-	int fieldLength = 0;			// Non-space characters so far in the category
-	uint32_t candidate = 0;			// Position of a "U" in the category
-	bool isU = false;
+	RowReader reader(file);
+	String row;
+	uint32_t start;
 	bool found = false;
-	size_t length;
 
-	while (!found && (length = file.read((uint8_t*)ioBuffer, TAIL_SIZE)) > 0) {
+	while (!found && reader.next(row, start)) {
 
-		size_t lineFrom = 0;
+		int category = letterPosition(row, 3);
+		int direction = letterPosition(row, 5);
 
-		for (size_t i = 0; i < length; i++, position++) {
-
-			char c = ioBuffer[i];
-
-			if (c == '\n') {
-
-				line.concat(ioBuffer + lineFrom, i - lineFrom);
-				lineFrom = i + 1;
-
-				if (rowNumber == 0) headerPresent = line.startsWith("Title,");
-
-				// The row straight after the header has never been offered for update (it used to
-				// be read as part of the header). Keep skipping it, so that an old entry is not
-				// changed in place of a new one.
-
-				bool skip = headerPresent && rowNumber <= 1;
-
-				if (!skip && commas >= 4 && isU && fieldLength == 1 && parseRow(line, entry)) {
-					offset = candidate;
-					found = true;
-					break;
-				}
-
-				line = "";
-				rowNumber++;
-				commas = 0;
-				fieldLength = 0;
-				isU = false;
-			}
-
-			else if (c == ',') commas++;
-
-			else if (commas == 3 && !isspace((unsigned char)c)) {
-				fieldLength++;
-				isU = (c == 'U');
-				candidate = position;
-			}
+		if (category >= 0 && direction >= 0 && row.c_str()[category] == 'U') {
+			categoryAt = start + category;
+			directionAt = start + direction;
+			found = parseRow(row, entry);
 		}
-
-		if (!found && lineFrom < length) line.concat(ioBuffer + lineFrom, length - lineFrom);
-
 	}
 
 	file.close();
@@ -185,15 +236,17 @@ bool csvFindUncategorised(fs::FS& fs, const char* path, bleSignal& entry, uint32
 
 /*-----------------------------------------------------------------*/
 
-bool csvSetCategory(fs::FS& fs, const char* path, uint32_t offset, char category) {
+// Change one letter in the file, but only if it is currently one of those expected
+
+static bool replaceLetter(fs::FS& fs, const char* path, uint32_t position, const char* expected, char letter) {
 
 	File file = fs.open(path, "r+");		// Read and write, without emptying the file
 
-	if (!file) return false;
+	if (!file || !file.seek(position)) return false;
 
-	// Make sure this really is a "U" before changing it
+	int current = file.read();
 
-	bool ok = file.seek(offset) && file.read() == 'U' && file.seek(offset) && file.write((uint8_t)category) == 1;
+	bool ok = current > 0 && strchr(expected, current) && file.seek(position) && file.write((uint8_t)letter) == 1;
 
 	file.close();
 
@@ -202,10 +255,21 @@ bool csvSetCategory(fs::FS& fs, const char* path, uint32_t offset, char category
 	// Writes are buffered, so read back to be sure it reached the card
 
 	file = fs.open(path, FILE_READ);
-	ok = file && file.seek(offset) && file.read() == category;
+	ok = file && file.seek(position) && file.read() == letter;
 	file.close();
 
 	return ok;
+
+} // Close function
+
+/*-----------------------------------------------------------------*/
+
+bool csvSetEntry(fs::FS& fs, const char* path, uint32_t categoryAt, uint32_t directionAt, char category, char direction) {
+
+	// Category last, as "U" there is what marks the row as still to do. If there is a reboot
+	// between the two, the row will be offered again.
+
+	return replaceLetter(fs, path, directionAt, "UEWO", direction) && replaceLetter(fs, path, categoryAt, "U", category);
 
 } // Close function
 
@@ -272,7 +336,113 @@ bool csvCopy(fs::FS& fs, const char* from, const char* to) {
 
 /*-----------------------------------------------------------------*/
 
+bool csvAddDirection(fs::FS& fs, const char* path) {
+
+	File source = fs.open(path, FILE_READ);
+
+	if (!source) return false;
+
+	String row;
+	uint32_t start;
+	bool needed = false;
+
+	RowReader check(source);
+
+	while (!needed && check.next(row, start)) needed = (countCommas(row) == 4);
+
+	if (!needed) {
+		source.close();
+		return true;
+	}
+
+	Serial.println("Adding the direction column to the log...");
+
+	// Write a complete new file first, leaving the log alone
+
+	String newPath = String(path) + ".new";
+	File target = fs.open(newPath.c_str(), FILE_WRITE);
+
+	if (!target || !source.seek(0)) return false;
+
+	RowReader reader(source);
+	size_t expected = 0;
+	bool ok = true;
+	bool afterHeader = false;
+
+	while (ok && reader.next(row, start)) {
+
+		row.trim();
+
+		if (row.length() == 0) continue;
+
+		bool isHeader = row.startsWith("Title,");
+
+		if (countCommas(row) == 4) {
+
+			// The first entry was never offered for update, as it used to be read as part of
+			// the header, so its category has been left as "U"
+
+			int category = letterPosition(row, 3);
+
+			if (afterHeader && category >= 0 && row.c_str()[category] == 'U') {
+				row = row.substring(0, category) + "O" + row.substring(category + 1);
+			}
+
+			row = row + (isHeader ? ",Direction" : ",O");
+		}
+
+		row = row + "\r\n";
+		ok = target.write((const uint8_t*)row.c_str(), row.length()) == row.length();
+		expected += row.length();
+		afterHeader = isHeader;
+	}
+
+	source.close();
+	target.close();
+
+	// Check the size on the card, in case it is full
+
+	target = fs.open(newPath.c_str(), FILE_READ);
+	ok = ok && target && target.size() == expected;
+	target.close();
+
+	if (!ok) {
+		fs.remove(newPath.c_str());
+		Serial.println("Could not add the direction column");
+		return false;
+	}
+
+	// Keep the original, without replacing an earlier backup
+
+	String base = String(path);
+	base.replace(".csv", ".before-direction");
+
+	String backupPath = base + ".csv";
+
+	while (fs.exists(backupPath.c_str())) {
+		base = base + "-";
+		backupPath = base + ".csv";
+	}
+
+	// If there is a reboot between these two, csvRecover() completes the job
+
+	return fs.rename(path, backupPath.c_str()) && fs.rename(newPath.c_str(), path);
+
+} // Close function
+
+/*-----------------------------------------------------------------*/
+
 void csvRecover(fs::FS& fs, const char* path) {
+
+	// The log is only moved out of the way once the .new file is complete (see above)
+
+	String newPath = String(path) + ".new";
+
+	if (fs.exists(newPath.c_str())) {
+
+		if (fs.exists(path)) fs.remove(newPath.c_str());
+		else fs.rename(newPath.c_str(), path);
+	}
 
 	String tempPath = String(path) + ".tmp";
 

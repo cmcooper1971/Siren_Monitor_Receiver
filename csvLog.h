@@ -18,13 +18,14 @@
 
 int csvReadLatest(fs::FS& fs, const char* path, bleSignal* entries, int maxRows);
 
-// Find the oldest row with category "U". offset is the position of the "U" in the file
+// Find the oldest row with category "U". The positions returned are where the category and
+// direction letters are in the file
 
-bool csvFindUncategorised(fs::FS& fs, const char* path, bleSignal& entry, uint32_t& offset);
+bool csvFindUncategorised(fs::FS& fs, const char* path, bleSignal& entry, uint32_t& categoryAt, uint32_t& directionAt);
 
-// Overwrite the "U" at offset with a new single letter category
+// Overwrite the category and direction letters at those positions
 
-bool csvSetCategory(fs::FS& fs, const char* path, uint32_t offset, char category);
+bool csvSetEntry(fs::FS& fs, const char* path, uint32_t categoryAt, uint32_t directionAt, char category, char direction);
 
 // Remove the last row by shortening the file
 
@@ -34,7 +35,12 @@ bool csvDeleteLast(fs::FS& fs, const char* path);
 
 bool csvCopy(fs::FS& fs, const char* from, const char* to);
 
-// Put right anything left by a rewrite that was interrupted by a reboot (older firmware)
+// Add the direction column to a log made by older firmware, keeping the original as a backup.
+// Does nothing if every row already has one
+
+bool csvAddDirection(fs::FS& fs, const char* path);
+
+// Put right anything left by a rewrite that was interrupted by a reboot
 
 void csvRecover(fs::FS& fs, const char* path);
 

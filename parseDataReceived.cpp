@@ -185,6 +185,7 @@ bleSignal parseDataS(String dataReceived) {
 	newData.time = "";
 	newData.category = "";
 	newData.percentage = "";
+	newData.direction = "U";		// Not known until set by the user
 	
 	// Get current local time
 
@@ -309,104 +310,37 @@ void updateTable() {
 	tft.setFreeFont();
 	tft.setTextColor(BLACK);
 
-	tft.setCursor(15, 47);
+	// Column positions. Characters are 6 pixels wide
+
+	const int timeX = 15, dateX = 72, typeX = 141, dirX = 180, accX = 213;
+
+	tft.setCursor(timeX, 47);
 	tft.print("Time");
-	tft.drawFastHLine(15, 55, 230, BLACK);
-	tft.setCursor(15, 60);
-	tft.print(dataEntries[0].time);
-	tft.setCursor(15, 73);
-	tft.print(dataEntries[1].time);
-	tft.setCursor(15, 86);
-	tft.print(dataEntries[2].time);
-	tft.setCursor(15, 99);
-	tft.print(dataEntries[3].time);
-	tft.setCursor(15, 112);
-	tft.print(dataEntries[4].time);
-	tft.setCursor(15, 125);
-	tft.print(dataEntries[5].time);
-	tft.setCursor(15, 138);
-	tft.print(dataEntries[6].time);
-	tft.setCursor(15, 151);
-	tft.print(dataEntries[7].time);
-	tft.setCursor(15, 164);
-	tft.print(dataEntries[8].time);
-	tft.setCursor(15, 177);
-	tft.print(dataEntries[9].time);
-
-	byte xP = 80;
-
-	tft.setCursor(xP, 47);
+	tft.setCursor(dateX, 47);
 	tft.print("Date");
-	tft.setCursor(xP, 60);
-	tft.print(dataEntries[0].date);
-	tft.setCursor(xP, 73);
-	tft.print(dataEntries[1].date);
-	tft.setCursor(xP, 86);
-	tft.print(dataEntries[2].date);
-	tft.setCursor(xP, 99);
-	tft.print(dataEntries[3].date);
-	tft.setCursor(xP, 112);
-	tft.print(dataEntries[4].date);
-	tft.setCursor(xP, 125);
-	tft.print(dataEntries[5].date);
-	tft.setCursor(xP, 138);
-	tft.print(dataEntries[6].date);
-	tft.setCursor(xP, 151);
-	tft.print(dataEntries[7].date);
-	tft.setCursor(xP, 164);
-	tft.print(dataEntries[8].date);
-	tft.setCursor(xP, 177);
-	tft.print(dataEntries[9].date);
-
-	xP = 155;
-
-	tft.setCursor(xP, 47);
+	tft.setCursor(typeX, 47);
 	tft.print("Type");
-	tft.setCursor(xP, 60);
-	tft.print(dataEntries[0].category);
-	tft.setCursor(xP, 73);
-	tft.print(dataEntries[1].category);
-	tft.setCursor(xP, 86);
-	tft.print(dataEntries[2].category);
-	tft.setCursor(xP, 99);
-	tft.print(dataEntries[3].category);
-	tft.setCursor(xP, 112);
-	tft.print(dataEntries[4].category);
-	tft.setCursor(xP, 125);
-	tft.print(dataEntries[5].category);
-	tft.setCursor(xP, 138);
-	tft.print(dataEntries[6].category);
-	tft.setCursor(xP, 151);
-	tft.print(dataEntries[7].category);
-	tft.setCursor(xP, 164);
-	tft.print(dataEntries[8].category);
-	tft.setCursor(xP, 177);
-	tft.print(dataEntries[9].category);
+	tft.setCursor(dirX, 47);
+	tft.print("Dir");
+	tft.setCursor(accX, 47);
+	tft.print("Acc");
+	tft.drawFastHLine(15, 55, 230, BLACK);
 
-	xP = 195;
+	for (int i = 0; i < maxEntries; i++) {
 
-	tft.setCursor(xP, 47);
-	tft.print("Accuracy");
-	tft.setCursor(xP, 60);
-	tft.print(dataEntries[0].percentage);
-	tft.setCursor(xP, 73);
-	tft.print(dataEntries[1].percentage);
-	tft.setCursor(xP, 86);
-	tft.print(dataEntries[2].percentage);
-	tft.setCursor(xP, 99);
-	tft.print(dataEntries[3].percentage);
-	tft.setCursor(xP, 112);
-	tft.print(dataEntries[4].percentage);
-	tft.setCursor(xP, 125);
-	tft.print(dataEntries[5].percentage);
-	tft.setCursor(xP, 138);
-	tft.print(dataEntries[6].percentage);
-	tft.setCursor(xP, 151);
-	tft.print(dataEntries[7].percentage);
-	tft.setCursor(xP, 164);
-	tft.print(dataEntries[8].percentage);
-	tft.setCursor(xP, 177);
-	tft.print(dataEntries[9].percentage);
+		int rowY = 60 + i * 13;
+
+		tft.setCursor(timeX, rowY);
+		tft.print(dataEntries[i].time);
+		tft.setCursor(dateX, rowY);
+		tft.print(dataEntries[i].date);
+		tft.setCursor(typeX, rowY);
+		tft.print(dataEntries[i].category);
+		tft.setCursor(dirX, rowY);
+		tft.print(dataEntries[i].direction);
+		tft.setCursor(accX, rowY);
+		tft.print(dataEntries[i].percentage);
+	}
 
 	newDataReceived = false;
 

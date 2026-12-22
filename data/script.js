@@ -98,11 +98,12 @@ function runAction(buttonId, url, body) {
         });
 }
 
-// Submit the selected category to /update-category
+// Submit the selected category and direction to /update-category
 function submitCategoryUpdate() {
     var sel = document.getElementById("newCategory");
-    if (!sel) return;
-    runAction("confirmButton", '/update-category', new URLSearchParams({ category: sel.value })).then(closePopup);
+    var dir = document.getElementById("newDirection");
+    if (!sel || !dir) return;
+    runAction("confirmButton", '/update-category', new URLSearchParams({ category: sel.value, direction: dir.value })).then(closePopup);
 }
 
 // Submit manual entry form to /manual-entry (called from form onsubmit)
@@ -124,6 +125,8 @@ function clearTable() {
         if (tm) tm.innerHTML = "";
         var c = document.getElementById("sessionCategory" + i);
         if (c) c.innerHTML = "";
+        var dir = document.getElementById("sessionDirectionArray" + i);
+        if (dir) dir.innerHTML = "";
         var p = document.getElementById("sessionPercentageArray" + i);
         if (p) p.innerHTML = "";
     }
@@ -148,6 +151,8 @@ function getReadings(attempt) {
                 if (timeEl) timeEl.innerHTML = myObj.readings[i].time;
                 var catEl = document.getElementById("sessionCategory" + i);
                 if (catEl) catEl.innerHTML = myObj.readings[i].category;
+                var dirEl = document.getElementById("sessionDirectionArray" + i);
+                if (dirEl) dirEl.innerHTML = myObj.readings[i].direction;
                 var pctEl = document.getElementById("sessionPercentageArray" + i);
                 if (pctEl) pctEl.innerHTML = myObj.readings[i].percentage;
             }
@@ -179,6 +184,8 @@ function initEventSource() {
                     if (tm) tm.innerHTML = obj.readings[i].time;
                     var c = document.getElementById("sessionCategory" + i);
                     if (c) c.innerHTML = obj.readings[i].category;
+                    var dir = document.getElementById("sessionDirectionArray" + i);
+                    if (dir) dir.innerHTML = obj.readings[i].direction;
                     var p = document.getElementById("sessionPercentageArray" + i);
                     if (p) p.innerHTML = obj.readings[i].percentage;
                 }

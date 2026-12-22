@@ -92,10 +92,12 @@ p{margin:0 0 12px;}
 .wb-table thead th{background:var(--surface-well);font-family:var(--font-mono);font-weight:var(--fw-medium);font-size:11px;letter-spacing:var(--tr-eyebrow);text-transform:uppercase;color:var(--ink-3);}
 .wb-table td.mono,.wb-table th.mono{font-family:var(--font-mono);font-variant-numeric:tabular-nums;}
 .wb-table input,.wb-table select{margin:0;}
+.wb-table .short{display:none;}
 
-/* Manual-entry form: equal-width labelled fields. 5 across on desktop/landscape,
+/* Manual-entry form: equal-width labelled fields. 6 across on desktop/landscape,
    stacked full-width on portrait. Inputs fill their column exactly (no header-bar mismatch). */
-.entry-grid{display:grid;grid-template-columns:repeat(5,1fr);gap:12px;align-items:end;}
+.entry-grid{display:grid;grid-template-columns:repeat(6,1fr);gap:12px;align-items:end;}
+.update-grid{display:grid;grid-template-columns:1fr 1fr;gap:12px;text-align:left;}
 
 .wb-overlay{position:fixed;inset:0;background:rgba(11,12,14,.35);display:flex;align-items:center;justify-content:center;z-index:9999;padding:16px;}
 .wb-modal{background:var(--surface-2);border-radius:var(--r-4);border:1px solid var(--border);box-shadow:var(--sh-3);padding:22px 24px;width:min(420px,92vw);text-align:center;}
@@ -136,4 +138,12 @@ p{margin:0 0 12px;}
 
     /* iPhone portrait etc: stack the manual-entry fields full-width */
     .entry-grid{grid-template-columns:1fr;}
+}
+
+/* Phone portrait: short headings and tighter columns, so all six fit */
+@media (max-width:480px){
+    .wb-table th,.wb-table td{padding:8px 4px;font-size:12px;white-space:nowrap;}
+    .wb-table thead th{font-size:10px;letter-spacing:0;}
+    .wb-table .long{display:none;}
+    .wb-table .short{display:inline;}
 }

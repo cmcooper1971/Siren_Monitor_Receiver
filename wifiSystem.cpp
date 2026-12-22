@@ -98,6 +98,7 @@ struct WebAction {							// Fixed size, as a queue cannot hold Strings
 	char time[12];
 	char category[8];
 	char percentage[8];
+	char direction[4];
 };
 
 struct WebActionResult {
@@ -364,6 +365,16 @@ static bool getField(AsyncWebServerRequest* request, const char* name, char* buf
 
 /*-----------------------------------------------------------------*/
 
+// Copy a form field that must be one of the letters allowed
+
+static bool getLetter(AsyncWebServerRequest* request, const char* name, char* buffer, size_t size, const char* allowed) {
+
+	return getField(request, name, buffer, size) && strlen(buffer) == 1 && strchr(allowed, buffer[0]);
+
+} // Close function
+
+/*-----------------------------------------------------------------*/
+
 // Record how a web page change is progressing
 
 static void setActionResult(uint32_t id, const char* state, const char* message) {
@@ -420,6 +431,7 @@ void processWebActions() {
 		entry.time = action.time;
 		entry.category = action.category;
 		entry.percentage = action.percentage;
+		entry.direction = action.direction;
 		ok = appendFile(SD, fileName, entry);
 		message = ok ? "Entry added successfully" : "Could not write to the SD card";
 		break;
@@ -431,8 +443,8 @@ void processWebActions() {
 		break;
 
 	case ACTION_UPDATE_CATEGORY:
-		ok = categorizeWebEntries(SD, fileName, action.category[0]);
-		message = ok ? "Category updated successfully" : "No uncategorised entry was updated";
+		ok = categorizeWebEntries(SD, fileName, action.category[0], action.direction[0]);
+		message = ok ? "Entry updated successfully" : "No uncategorised entry was updated";
 		break;
 	}
 
@@ -484,8 +496,9 @@ void initialiseWiFi() {
 				!getField(request, "date", action.date, sizeof(action.date)) ||
 				!getField(request, "time", action.time, sizeof(action.time)) ||
 				!getField(request, "category", action.category, sizeof(action.category)) ||
-				!getField(request, "accuracy", action.percentage, sizeof(action.percentage))) {
-				request->send(400, "text/plain", "Missing or invalid field");
+				!getField(request, "accuracy", action.percentage, sizeof(action.percentage)) ||
+				!getLetter(request, "direction", action.direction, sizeof(action.direction), "EWO")) {
+				request->send(400, "text/plain", "Missing or invalid field. Try refreshing the page.");
 				return;
 			}
 
@@ -499,14 +512,14 @@ void initialiseWiFi() {
 			queueWebAction(request, action);
 			});
 
-		// Set the category of the oldest uncategorised entry
+		// Set the category and direction of the oldest uncategorised entry
 		server.on("/update-category", HTTP_POST, [](AsyncWebServerRequest* request) {
 			WebAction action = {};
 			action.type = ACTION_UPDATE_CATEGORY;
 
-			if (!getField(request, "category", action.category, sizeof(action.category)) ||
-				strlen(action.category) != 1 || !strchr("APFO", action.category[0])) {
-				request->send(400, "text/plain", "Category not valid");
+			if (!getLetter(request, "category", action.category, sizeof(action.category), "APFO") ||
+				!getLetter(request, "direction", action.direction, sizeof(action.direction), "EWO")) {
+				request->send(400, "text/plain", "Category or direction not valid. Try refreshing the page.");
 				return;
 			}
 
@@ -730,6 +743,7 @@ String getJSONReadings() {
 		entry["time"] = dataEntries[i].time;
 		entry["category"] = dataEntries[i].category;
 		entry["percentage"] = dataEntries[i].percentage;
+		entry["direction"] = dataEntries[i].direction;
 	}
 
 	String jsonString;

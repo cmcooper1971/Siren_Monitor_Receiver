@@ -29,6 +29,7 @@ struct bleSignal {							// Storing received data from Nano BLE
 	String time;
 	String category;
 	String percentage;
+	String direction;						// E, W, O (other / not known) or U (not set yet)
 };
 
 extern String dataReceived;						// Storing received data from Nano BLE
@@ -73,19 +74,21 @@ bool appendFile(fs::FS& fs, const char* path, bleSignal newData);
 
 String toCSVLine(const bleSignal& data);
 
-// Wait for category selection
+// Wait for category (P, A, F or O) or direction (E, W or O) selection. Empty if timed out
 
 String waitForCategorySelection();
+
+String waitForDirectionSelection();
 
 // Categorise entries
 
 void categorizeEntries(fs::FS& fs, const char* path);
 
-bool categorizeWebEntries(fs::FS& fs, const char* path, char newCategory);
+bool categorizeWebEntries(fs::FS& fs, const char* path, char newCategory, char newDirection);
 
 // Add manual entry
 
-void addManualEntry(fs::FS& fs, const char* path);
+bool addManualEntry(fs::FS& fs, const char* path);
 
 // Create CSV file copy
 
