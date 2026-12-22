@@ -52,6 +52,9 @@
     <ClCompile Include="csvLog.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
+    <ClCompile Include="logUpload.cpp">
+      <Filter>Source Files</Filter>
+    </ClCompile>
     <ClCompile Include="fileOperations.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
@@ -97,6 +100,15 @@
       <Filter>Header Files</Filter>
     </ClInclude>
     <ClInclude Include="csvLog.h">
+      <Filter>Header Files</Filter>
+    </ClInclude>
+    <ClInclude Include="logUpload.h">
+      <Filter>Header Files</Filter>
+    </ClInclude>
+    <ClInclude Include="serverConfig.h">
+      <Filter>Header Files</Filter>
+    </ClInclude>
+    <ClInclude Include="serverConfig.example.h">
       <Filter>Header Files</Filter>
     </ClInclude>
     <ClInclude Include="fileOperations.h">

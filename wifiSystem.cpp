@@ -11,6 +11,7 @@
 #include <ArduinoJson.h>
 #include <ArduinoJson.hpp>
 #include <WiFi.h>
+#include <Preferences.h>
 
 // Local declarations
 
@@ -23,6 +24,7 @@
 #include "drawBitmap.h"
 #include "mainDisplay.h"
 #include "Free_Fonts.h"
+#include "logUpload.h"
 
 // Debug serial prints
 
@@ -126,6 +128,68 @@ const long interval = 10000;				// Interval to wait for Wi-Fi connection (millis
 
 /*---------------------------------------------------------------- */
 
+// WiFi settings are kept in the ESP32's settings memory (NVS), which uploading the data folder
+// does not erase. Older firmware kept them in SPIFFS files, which it does, and which the web
+// server would also show to anyone who asked for them.
+
+static const char* settingsName = "wifi";
+
+static String settingKey(const char* path) {
+
+	String key = String(path + 1);				// "/ssid.txt" becomes "ssid"
+	key.replace(".txt", "");
+	return key;
+
+} // Close function
+
+/*-----------------------------------------------------------------*/
+
+static void saveSetting(const char* path, const String& value) {
+
+	Preferences settings;
+	String key = settingKey(path);
+	bool ok = false;
+
+	if (settings.begin(settingsName, false)) {
+		settings.putString(key.c_str(), value);
+		ok = settings.isKey(key.c_str()) && settings.getString(key.c_str()) == value;
+		settings.end();
+	}
+
+	if (!ok) writeFile(SPIFFS, path, value.c_str());		// Better than losing it
+
+	else if (SPIFFS.exists(path)) SPIFFS.remove(path);
+
+} // Close function
+
+/*-----------------------------------------------------------------*/
+
+static String loadSetting(const char* path) {
+
+	// A file is either from older firmware or because NVS failed, so move it to NVS
+
+	if (SPIFFS.exists(path)) {
+
+		String value = readFile(SPIFFS, path);
+		if (!value.isEmpty()) saveSetting(path, value);		// Empty may mean it could not be read
+		return value;
+	}
+
+	Preferences settings;
+	String key = settingKey(path);
+	String value;
+
+	if (settings.begin(settingsName, true)) {
+		if (settings.isKey(key.c_str())) value = settings.getString(key.c_str());
+		settings.end();
+	}
+
+	return value;
+
+} // Close function
+
+/*-----------------------------------------------------------------*/
+
 void  checkWiFiReset(boolean& wiFiYN) {
 
 	// Check if WiFi is to be reset
@@ -139,12 +203,12 @@ void  checkWiFiReset(boolean& wiFiYN) {
 		gateway = "blank";
 		dns = "blank";
 
-		writeFile(SPIFFS, ssidPath, ssid.c_str());
-		writeFile(SPIFFS, passPath, pass.c_str());
-		writeFile(SPIFFS, ipPath, ip.c_str());
-		writeFile(SPIFFS, subnetPath, subnet.c_str());
-		writeFile(SPIFFS, gatewayPath, gateway.c_str());
-		writeFile(SPIFFS, dnsPath, dns.c_str());
+		saveSetting(ssidPath, ssid);
+		saveSetting(passPath, pass);
+		saveSetting(ipPath, ip);
+		saveSetting(subnetPath, subnet);
+		saveSetting(gatewayPath, gateway);
+		saveSetting(dnsPath, dns);
 
 	}
 
@@ -194,12 +258,12 @@ bool initWiFi() {
 
 	outputDebugLn("");
 
-	ssid = readFile(SPIFFS, ssidPath);
-	pass = readFile(SPIFFS, passPath);
-	ip = readFile(SPIFFS, ipPath);
-	subnet = readFile(SPIFFS, subnetPath);
-	gateway = readFile(SPIFFS, gatewayPath);
-	dns = readFile(SPIFFS, dnsPath);
+	ssid = loadSetting(ssidPath);
+	pass = loadSetting(passPath);
+	ip = loadSetting(ipPath);
+	subnet = loadSetting(subnetPath);
+	gateway = loadSetting(gatewayPath);
+	dns = loadSetting(dnsPath);
 
 	outputDebugLn();
 	outputDebugLn(ssid);
@@ -343,6 +407,34 @@ bool initWiFi() {
 
 /*-----------------------------------------------------------------*/
 
+// Send a web page, telling the browser not to keep a copy
+
+static void sendPage(AsyncWebServerRequest* request, const char* path) {
+
+	AsyncWebServerResponse* response = request->beginResponse(SPIFFS, path, "text/html");
+	response->addHeader("Cache-Control", "no-store");
+	request->send(response);
+
+} // Close function
+
+/*-----------------------------------------------------------------*/
+
+// Serve the files used by the web pages
+//
+// The web server tells browsers whether a file has changed by its date, but uploading the data
+// folder gives every file the same blank date. Browsers would then use their old copies for
+// ever, so do not let them keep the files that get edited. The fonts and icons can be kept.
+
+static void serveWebFiles() {
+
+	server.serveStatic("/style.css", SPIFFS, "/style.css", "no-store");
+	server.serveStatic("/script.js", SPIFFS, "/script.js", "no-store");
+	server.serveStatic("/", SPIFFS, "/");
+
+} // Close function
+
+/*-----------------------------------------------------------------*/
+
 // Copy a form field, refusing anything that would damage the CSV file
 
 static bool getField(AsyncWebServerRequest* request, const char* name, char* buffer, size_t size) {
@@ -473,11 +565,11 @@ void initialiseWiFi() {
 
 		// Handle the Web Server in Station Mode and route for root / web page
 		server.on("/", HTTP_GET, [](AsyncWebServerRequest* request) {
-			request->send(SPIFFS, "/index.html", "text/html");
+			sendPage(request, "/index.html");
 			});
 
 		// Serve static files from SPIFFS
-		server.serveStatic("/", SPIFFS, "/");
+		serveWebFiles();
 
 		// Request for the latest data readings
 		server.on("/readings", HTTP_GET, [](AsyncWebServerRequest* request) {
@@ -603,10 +695,10 @@ void initialiseWiFi() {
 		// Web Server Root URL For WiFi Manager Web Page
 
 		server.on("/", HTTP_GET, [](AsyncWebServerRequest* request) {
-			request->send(SPIFFS, "/wifimanager.html", "text/html");
+			sendPage(request, "/wifimanager.html");
 			});
 
-		server.serveStatic("/", SPIFFS, "/");
+		serveWebFiles();
 
 		// Get the parameters submited on the form
 
@@ -620,48 +712,48 @@ void initialiseWiFi() {
 						ssid = p->value().c_str();
 						outputDebug("SSID set to: ");
 						outputDebugLn(ssid);
-						// Write file to save value
-						writeFile(SPIFFS, ssidPath, ssid.c_str());
+						// Save value
+						saveSetting(ssidPath, ssid);
 					}
 					// HTTP POST pass value
 					if (p->name() == PARAM_INPUT_2) {
 						pass = p->value().c_str();
 						outputDebug("Password set to: ");
 						outputDebugLn(pass);
-						// Write file to save value
-						writeFile(SPIFFS, passPath, pass.c_str());
+						// Save value
+						saveSetting(passPath, pass);
 					}
 					// HTTP POST ip value
 					if (p->name() == PARAM_INPUT_3) {
 						ip = p->value().c_str();
 						outputDebug("IP Address set to: ");
 						outputDebugLn(ip);
-						// Write file to save value
-						writeFile(SPIFFS, ipPath, ip.c_str());
+						// Save value
+						saveSetting(ipPath, ip);
 					}
 					// HTTP POST ip value
 					if (p->name() == PARAM_INPUT_4) {
 						subnet = p->value().c_str();
 						outputDebug("Subnet Address: ");
 						outputDebugLn(subnet);
-						// Write file to save value
-						writeFile(SPIFFS, subnetPath, subnet.c_str());
+						// Save value
+						saveSetting(subnetPath, subnet);
 					}
 					// HTTP POST ip value
 					if (p->name() == PARAM_INPUT_5) {
 						gateway = p->value().c_str();
 						outputDebug("Gateway set to: ");
 						outputDebugLn(gateway);
-						// Write file to save value
-						writeFile(SPIFFS, gatewayPath, gateway.c_str());
+						// Save value
+						saveSetting(gatewayPath, gateway);
 					}
 					// HTTP POST ip value
 					if (p->name() == PARAM_INPUT_6) {
 						dns = p->value().c_str();
 						outputDebug("DNS Address set to: ");
 						outputDebugLn(dns);
-						// Write file to save value
-						writeFile(SPIFFS, dnsPath, dns.c_str());
+						// Save value
+						saveSetting(dnsPath, dns);
 					}
 					//Serial.printf("POST[%s]: %s\n", p->name().c_str(), p->value().c_str());
 				}
@@ -745,6 +837,13 @@ String getJSONReadings() {
 		entry["percentage"] = dataEntries[i].percentage;
 		entry["direction"] = dataEntries[i].direction;
 	}
+
+	// Has the log been sent to the home server?
+
+	JsonObject upload = doc["upload"].to<JsonObject>();
+	upload["state"] = logUploadState();
+	upload["text"] = logUploadText();
+	upload["ms"] = logUploadDuration();
 
 	String jsonString;
 	serializeJson(doc, jsonString);

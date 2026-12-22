@@ -13,6 +13,7 @@
 #include "global.h"
 #include "fileOperations.h"
 #include "csvLog.h"
+#include "logUpload.h"
 #include "mainDisplay.h"
 #include "drawBitmap.h"
 #include "icons.h"
@@ -208,6 +209,7 @@ bool appendFile(fs::FS& fs, const char* path, bleSignal newData) {
 	// Close the file
 
 	file.close();
+	logChanged();
 
 	return ok;
 
@@ -478,6 +480,7 @@ bool addManualEntry(fs::FS& fs, const char* path) {
 
 	bool ok = file.println(newEntry) > 0;
 	file.close();
+	logChanged();
 
 	Serial.println("Manual entry added: " + newEntry);
 

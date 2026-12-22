@@ -132,6 +132,17 @@ function clearTable() {
     }
 }
 
+// Show whether the log has been sent to the home server
+var UPLOAD_DOTS = { ok: "ok", waiting: "warn", error: "err" };
+
+function showUpload(upload) {
+    var text = document.getElementById("upload-text");
+    var dot = document.getElementById("upload-dot");
+    if (!upload || !text || !dot) return;
+    text.textContent = upload.text;
+    dot.className = "wb-dot " + (UPLOAD_DOTS[upload.state] || "");
+}
+
 // getReadings() using fetch with automatic retry for slow networks (e.g. iOS + SPIFFS contention)
 function getReadings(attempt) {
     attempt = attempt || 0;
@@ -142,6 +153,7 @@ function getReadings(attempt) {
             return resp.json();
         })
         .then(function(myObj) {
+            showUpload(myObj.upload);
             for (var i = 0; i < myObj.readings.length; i++) {
                 var titleEl = document.getElementById("sessionTitleArray" + i);
                 if (titleEl) titleEl.innerHTML = myObj.readings[i].title;
@@ -175,6 +187,7 @@ function initEventSource() {
         source.addEventListener('new_readings', function (e) {
             try {
                 var obj = JSON.parse(e.data);
+                showUpload(obj.upload);
                 for (var i = 0; i < obj.readings.length; i++) {
                     var t = document.getElementById("sessionTitleArray" + i);
                     if (t) t.innerHTML = obj.readings[i].title;

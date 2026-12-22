@@ -33,6 +33,7 @@
 #include "sensorFunctions.h"		// Sensor checking (is Arduino Nano responding?)
 #include "fileOperations.h"			// File operations
 #include "csvLog.h"					// Siren log file
+#include "logUpload.h"				// Sends the log to the home server
 #include "mainDisplay.h"			// Display layout
 #include "parseDataReceived.h"		// CSV file operations
 
@@ -144,6 +145,7 @@ void setup() {
 
 	// Setup Serial 1 for Nano BLE Communications
 
+	Serial2.setRxBufferSize(1024);					// Room for sirens arriving while loop() is busy. Must be before begin()
 	Serial2.begin(115200, SERIAL_8N1, RXD2, TXD2);	// Initialize UART
 
 	delay(100);
@@ -872,6 +874,10 @@ void loop() {
 		updateTable();
 
 	}
+
+	// Send the log to the home server once everything is classified
+
+	processLogUpload();
 
 	// Update time, date and refresh webserver
 

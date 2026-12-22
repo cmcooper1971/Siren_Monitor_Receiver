@@ -82,6 +82,7 @@
   <ItemGroup>
     <ClCompile Include="drawBitmap.cpp" />
     <ClCompile Include="csvLog.cpp" />
+    <ClCompile Include="logUpload.cpp" />
     <ClCompile Include="fileOperations.cpp" />
     <ClCompile Include="global.cpp" />
     <ClCompile Include="mainDisplay.cpp" />
@@ -110,6 +111,9 @@
     <ClInclude Include="colours.h" />
     <ClInclude Include="drawBitmap.h" />
     <ClInclude Include="csvLog.h" />
+    <ClInclude Include="logUpload.h" />
+    <ClInclude Include="serverConfig.h" />
+    <ClInclude Include="serverConfig.example.h" />
     <ClInclude Include="fileOperations.h" />
     <ClInclude Include="Free_Fonts.h" />
     <ClInclude Include="global.h" />

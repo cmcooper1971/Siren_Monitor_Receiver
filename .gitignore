@@ -381,3 +381,6 @@ build/
 # Editor / agent local config
 .vscode/
 .claude/
+
+# Home server address. This repository is public
+serverConfig.h

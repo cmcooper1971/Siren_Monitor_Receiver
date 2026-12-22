@@ -11,6 +11,7 @@
 #include <unistd.h>					// truncate()
 
 #include "csvLog.h"
+#include "logUpload.h"
 
 static const size_t TAIL_SIZE = 4096;		// Plenty for 10 rows of approx. 36 characters
 static char ioBuffer[TAIL_SIZE + 1];		// Shared, as only loop() uses these functions
@@ -55,6 +56,10 @@ public:
 			}
 		}
 	}
+
+	// How far through the file it has got
+
+	uint32_t bytesRead() const { return position; }
 
 private:
 
@@ -236,6 +241,50 @@ bool csvFindUncategorised(fs::FS& fs, const char* path, bleSignal& entry, uint32
 
 /*-----------------------------------------------------------------*/
 
+int csvCountUnclassified(fs::FS& fs, const char* path) {
+
+	File file = fs.open(path, FILE_READ);
+
+	if (!file) return -1;
+
+	size_t size = file.size();
+
+	RowReader reader(file);
+	String row;
+	uint32_t start;
+	int count = 0;
+
+	while (reader.next(row, start)) {
+
+		// The category is the fourth field
+
+		int from = 0;
+
+		for (int field = 0; field < 3 && from >= 0; field++) {
+			from = row.indexOf(',', from);
+			if (from >= 0) from++;
+		}
+
+		if (from < 0) continue;
+
+		int to = row.indexOf(',', from);
+		String category = (to < 0) ? row.substring(from) : row.substring(from, to);
+
+		category.trim();
+
+		if (strcasecmp(category.c_str(), "U") == 0 || strcasecmp(category.c_str(), "ME-U") == 0) count++;
+	}
+
+	file.close();
+
+	// A read error looks the same as the end of the file, so check it got there
+
+	return (size > 0 && reader.bytesRead() == size) ? count : -1;
+
+} // Close function
+
+/*-----------------------------------------------------------------*/
+
 // Change one letter in the file, but only if it is currently one of those expected
 
 static bool replaceLetter(fs::FS& fs, const char* path, uint32_t position, const char* expected, char letter) {
@@ -269,7 +318,11 @@ bool csvSetEntry(fs::FS& fs, const char* path, uint32_t categoryAt, uint32_t dir
 	// Category last, as "U" there is what marks the row as still to do. If there is a reboot
 	// between the two, the row will be offered again.
 
-	return replaceLetter(fs, path, directionAt, "UEWO", direction) && replaceLetter(fs, path, categoryAt, "U", category);
+	bool ok = replaceLetter(fs, path, directionAt, "UEWO", direction) && replaceLetter(fs, path, categoryAt, "U", category);
+
+	logChanged();		// Even if it failed, as part of it may have been written
+
+	return ok;
 
 } // Close function
 
@@ -294,7 +347,11 @@ bool csvDeleteLast(fs::FS& fs, const char* path) {
 
 	String fullPath = String(fs.mountpoint()) + path;
 
-	return truncate(fullPath.c_str(), start + rowStart) == 0;
+	bool ok = truncate(fullPath.c_str(), start + rowStart) == 0;
+
+	logChanged();
+
+	return ok;
 
 } // Close function
 

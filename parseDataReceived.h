@@ -40,5 +40,9 @@ void updateTable();
 
 void clearSerialBuffer();
 
+// When the Nano last reported a siren, whether or not it was logged
+
+extern unsigned long lastEventTime;
+
 #endif
 

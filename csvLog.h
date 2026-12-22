@@ -23,6 +23,11 @@ int csvReadLatest(fs::FS& fs, const char* path, bleSignal* entries, int maxRows)
 
 bool csvFindUncategorised(fs::FS& fs, const char* path, bleSignal& entry, uint32_t& categoryAt, uint32_t& directionAt);
 
+// Count the rows with category "U" or "ME-U". Returns -1 unless the whole file could be read, so
+// that a card fault is not mistaken for a finished log. Also -1 if the file is empty
+
+int csvCountUnclassified(fs::FS& fs, const char* path);
+
 // Overwrite the category and direction letters at those positions
 
 bool csvSetEntry(fs::FS& fs, const char* path, uint32_t categoryAt, uint32_t directionAt, char category, char direction);
