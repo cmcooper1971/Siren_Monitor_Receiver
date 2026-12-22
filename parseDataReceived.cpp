@@ -8,6 +8,8 @@
 #include "global.h"
 #include "fileOperations.h"
 #include "mainDisplay.h"
+#include "csvLog.h"
+#include "wifiSystem.h"
 
 // Debug serial prints
 
@@ -271,107 +273,22 @@ void addEntryToArray(bleSignal entry) {
 
 void populateArrayFromCSV(fs::FS& fs, const char* path, bleSignal* dataEntries, int maxEntries) {
 
-	// Open the CSV file
+	// Clear first, so a deleted row does not stay behind when there are less than 10
 
-	File file = fs.open(path, FILE_READ);
-
-	if (!file) {
-		outputDebugLn("");
-		outputDebugLn("Failed to open CSV file");
-		return;
+	for (int i = 0; i < maxEntries; i++) {
+		dataEntries[i] = bleSignal();
 	}
 
-	// Calculate the total number of rows (excluding the header)
+	// Read the newest rows from the end of the file
 
-	int totalRows = 0;
+	int count = csvReadLatest(fs, path, dataEntries, maxEntries);
 
-	while (file.available()) {
-		if (file.readStringUntil('\n').length() > 0) {
-			totalRows++;
-		}
+	if (count < 0) {
+		outputDebugLn("Failed to read CSV file");
+		count = 0;
 	}
 
-		outputDebugLn("");
-		outputDebug("Total number of rows in CSV file: ");
-		outputDebugLn(totalRows);
-		outputDebugLn("");
-
-	// Start reading from the beginning of the file
-
-	file.seek(0);
-
-	// Move to the desired starting row
-
-	int startRow = totalRows - maxEntries;
-
-	for (int i = 0; i < (startRow); i++) {
-		String line = file.readStringUntil('\n');
-
-		outputDebug("Parse array from CSV: ")
-		outputDebug("Starting line: ");
-		outputDebugLn(line);
-		outputDebugLn("");
-
-	}
-
-	int position = 9;
-
-	if (totalRows < 10) {
-
-		position = totalRows - 1;
-	}
-
-	else position = 9;
-
-	// Read the rows and populate the array
-
-	// (int i = 0; i < maxEntries; i++)
-
-	for (int i = position; i > -1; i--) {
-
-		// Read the next line from the file
-
-		String line = file.readStringUntil('\n');
-
-		// Parse the line and populate the array
-
-		int commaIndex1 = line.indexOf(',');
-		int commaIndex2 = line.indexOf(',', commaIndex1 + 1);
-		int commaIndex3 = line.indexOf(',', commaIndex2 + 1);
-		int commaIndex4 = line.indexOf(',', commaIndex3 + 1);
-
-		if (commaIndex1 != -1 && commaIndex2 != -1 && commaIndex3 != -1 && commaIndex4 != -1) {
-
-			// Extract data from the line
-
-			dataEntries[i].title = line.substring(0, commaIndex1);
-			dataEntries[i].date = line.substring(commaIndex1 + 1, commaIndex2);
-			dataEntries[i].time = line.substring(commaIndex2 + 1, commaIndex3);
-			dataEntries[i].category = line.substring(commaIndex3 + 1, commaIndex4);
-			dataEntries[i].percentage = line.substring(commaIndex4 + 1);
-
-		}
-
-		outputDebug("Title: ");
-		outputDebug(dataEntries[i].title);
-		outputDebug(", Date: ");
-		outputDebug(dataEntries[i].date);
-		outputDebug(", Time: ");
-		outputDebug(dataEntries[i].time);
-		outputDebug(", Catagory: ");
-		outputDebug(dataEntries[i].category);
-		outputDebug(", Accuracy: ");
-		outputDebugLn(dataEntries[i].percentage);
-
-		numEntries++;
-
-	}
-
-	outputDebugLn("");
-
-	// Close the file
-
-	file.close();
+	numEntries = count;
 
 } // Close function
 
@@ -492,6 +409,10 @@ void updateTable() {
 	tft.print(dataEntries[9].percentage);
 
 	newDataReceived = false;
+
+	// Send the same data to the web page
+
+	updateWebServer();
 
 } // Close function
 

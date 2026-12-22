@@ -82,9 +82,37 @@ IPAddress dns1;
 AsyncWebServer server(80);			// Create AsyncWebServer object on port 80
 AsyncEventSource events("/events");	// Create an Event Source on /events
 
-// Json Variable to hold sensor readings
+// Changes requested from the web page
+//
+// Web server callbacks run in the AsyncTCP task. That task must not be held up (a 5 second
+// watchdog reboots the ESP32) and must not use the TFT, SD card or dataEntries, as loop()
+// is using them. So callbacks only add to this queue, and loop() does the work.
 
-DynamicJsonDocument readings(1024);
+enum WebActionType : uint8_t { ACTION_MANUAL_ENTRY, ACTION_DELETE_LAST, ACTION_UPDATE_CATEGORY };
+
+struct WebAction {							// Fixed size, as a queue cannot hold Strings
+	WebActionType type;
+	uint32_t id;
+	char title[32];
+	char date[12];
+	char time[12];
+	char category[8];
+	char percentage[8];
+};
+
+struct WebActionResult {
+	uint32_t id;
+	const char* state;						// "pending", "done" or "failed"
+	const char* message;
+};
+
+const int actionQueueSize = 4;
+const int actionResultSize = 8;				// More than the queue size, so a waiting result is not overwritten
+
+QueueHandle_t webActionQueue = NULL;
+SemaphoreHandle_t webDataMutex = NULL;		// Protects the two variables below
+WebActionResult actionResults[actionResultSize];
+String latestReadings;						// Copy of the readings for the web server to send
 
 // Timer variables (check wifi).
 
@@ -314,11 +342,122 @@ bool initWiFi() {
 
 /*-----------------------------------------------------------------*/
 
+// Copy a form field, refusing anything that would damage the CSV file
+
+static bool getField(AsyncWebServerRequest* request, const char* name, char* buffer, size_t size) {
+
+	if (!request->hasParam(name, true)) return false;
+
+	String value = request->getParam(name, true)->value();
+	value.trim();
+
+	if (value.isEmpty() || value.length() >= size) return false;
+
+	for (size_t i = 0; i < value.length(); i++) {
+		if (value[i] == ',' || value[i] == '"' || (unsigned char)value[i] < ' ') return false;
+	}
+
+	strlcpy(buffer, value.c_str(), size);
+	return true;
+
+} // Close function
+
+/*-----------------------------------------------------------------*/
+
+// Record how a web page change is progressing
+
+static void setActionResult(uint32_t id, const char* state, const char* message) {
+
+	xSemaphoreTake(webDataMutex, portMAX_DELAY);
+	actionResults[id % actionResultSize] = { id, state, message };
+	xSemaphoreGive(webDataMutex);
+
+} // Close function
+
+/*-----------------------------------------------------------------*/
+
+// Pass a change to loop() and reply straight away with an id the web page can check on
+
+static void queueWebAction(AsyncWebServerRequest* request, WebAction& action) {
+
+	// Start from a random id, so an id from before a reboot is not mistaken for a new one
+
+	static uint32_t nextId = (esp_random() & 0x3FFFFFFF) + 1;
+
+	if (uxQueueSpacesAvailable(webActionQueue) == 0) {
+		request->send(503, "text/plain", "Busy, please try again");
+		return;
+	}
+
+	action.id = nextId++;
+
+	setActionResult(action.id, "pending", "");
+	xQueueSend(webActionQueue, &action, 0);		// Only this task adds, so there is still space
+
+	request->send(202, "application/json", "{\"id\":" + String(action.id) + "}");
+
+} // Close function
+
+/*-----------------------------------------------------------------*/
+
+// Carry out one change requested from the web page. Runs in loop()
+
+void processWebActions() {
+
+	WebAction action;
+
+	if (webActionQueue == NULL || xQueueReceive(webActionQueue, &action, 0) != pdTRUE) return;
+
+	bool ok = false;
+	const char* message = "";
+
+	switch (action.type) {
+
+	case ACTION_MANUAL_ENTRY: {
+		bleSignal entry;
+		entry.title = action.title;
+		entry.date = action.date;
+		entry.time = action.time;
+		entry.category = action.category;
+		entry.percentage = action.percentage;
+		ok = appendFile(SD, fileName, entry);
+		message = ok ? "Entry added successfully" : "Could not write to the SD card";
+		break;
+	}
+
+	case ACTION_DELETE_LAST:
+		ok = deleteLastEntry(SD, fileName);
+		message = ok ? "Last entry deleted successfully" : "Could not delete the last entry";
+		break;
+
+	case ACTION_UPDATE_CATEGORY:
+		ok = categorizeWebEntries(SD, fileName, action.category[0]);
+		message = ok ? "Category updated successfully" : "No uncategorised entry was updated";
+		break;
+	}
+
+	// Refresh the TFT, which also updates the web page
+
+	populateArrayFromCSV(SD, fileName, dataEntries, maxEntries);
+	updateTable();
+
+	setActionResult(action.id, ok ? "done" : "failed", message);
+
+} // Close function
+
+/*-----------------------------------------------------------------*/
+
 // Initialize WiFi
 
 void initialiseWiFi() {
 
 	if (initWiFi()) {
+
+		// Must exist before the web server can use them
+
+		webActionQueue = xQueueCreate(actionQueueSize, sizeof(WebAction));
+		webDataMutex = xSemaphoreCreateMutex();
+		latestReadings = getJSONReadings();
 
 		// Handle the Web Server in Station Mode and route for root / web page
 		server.on("/", HTTP_GET, [](AsyncWebServerRequest* request) {
@@ -330,106 +469,76 @@ void initialiseWiFi() {
 
 		// Request for the latest data readings
 		server.on("/readings", HTTP_GET, [](AsyncWebServerRequest* request) {
-			String json = getJSONReadings();
+			xSemaphoreTake(webDataMutex, portMAX_DELAY);
+			String json = latestReadings;
+			xSemaphoreGive(webDataMutex);
 			request->send(200, "application/json", json);
-			json = String();
 			});
 
-		// Handle form submission to append new entry to SD card
+		// Add a manual entry
 		server.on("/manual-entry", HTTP_POST, [](AsyncWebServerRequest* request) {
-			bleSignal newEntry;
+			WebAction action = {};
+			action.type = ACTION_MANUAL_ENTRY;
 
-			// Extract each form field from the request
-			if (request->hasParam("title", true)) {
-				newEntry.title = request->getParam("title", true)->value();
-			}
-			if (request->hasParam("date", true)) {
-				newEntry.date = request->getParam("date", true)->value();
-			}
-			if (request->hasParam("time", true)) {
-				newEntry.time = request->getParam("time", true)->value();
-			}
-			if (request->hasParam("category", true)) {
-				newEntry.category = request->getParam("category", true)->value();
-			}
-			if (request->hasParam("accuracy", true)) {
-				newEntry.percentage = request->getParam("accuracy", true)->value();
-			}
-
-			// Append the entry to the SD Card
-			appendFile(SD, "/data.csv", newEntry);
-
-			// Populate array from CSV
-			populateArrayFromCSV(SD, fileName, dataEntries, maxEntries);
-
-			// Refresh the web server with the updated data
-			updateWebServer();
-
-			// Update table
-			updateTable();
-
-			// Send a success response back to the web client
-			request->send(200, "text/plain", "Entry added successfully");
-			});
-
-		// New route for deleting the last entry in the SD card
-		server.on("/delete-last-entry", HTTP_POST, [](AsyncWebServerRequest* request) {
-
-			// Call deleteLastEntry with SD and fileName
-			(deleteLastEntry(SD, "/data.csv"));
-
-			// Ensure dataEntries is cleared
-			for (int i = 0; i < maxEntries; i++) {
-				dataEntries[i].title = "";
-				dataEntries[i].date = "";
-				dataEntries[i].time = "";
-				dataEntries[i].category = "";
-				dataEntries[i].percentage = "";
-			}
-
-			// Populate array from CSV after deletion
-			populateArrayFromCSV(SD, fileName, dataEntries, maxEntries);
-
-			// Update table
-			updateTable();
-
-			request->send(200, "text/plain", "Last entry deleted successfully.");
-
-			});
-
-		server.on("/update-category", HTTP_POST, [](AsyncWebServerRequest* request) {
-			String category;
-			if (request->hasParam("category", true)) {
-				category = request->getParam("category", true)->value();
-			}
-			else {
-				request->send(400, "text/plain", "Category not specified");
+			if (!getField(request, "title", action.title, sizeof(action.title)) ||
+				!getField(request, "date", action.date, sizeof(action.date)) ||
+				!getField(request, "time", action.time, sizeof(action.time)) ||
+				!getField(request, "category", action.category, sizeof(action.category)) ||
+				!getField(request, "accuracy", action.percentage, sizeof(action.percentage))) {
+				request->send(400, "text/plain", "Missing or invalid field");
 				return;
 			}
 
-			// Ensure dataEntries is cleared
-			for (int i = 0; i < maxEntries; i++) {
-				dataEntries[i].title = "";
-				dataEntries[i].date = "";
-				dataEntries[i].time = "";
-				dataEntries[i].category = "";
-				dataEntries[i].percentage = "";
-			}
-
-			categorizeWebEntries(SD, "/data.csv", category.c_str());
-
-			// Populate array from CSV after deletion
-			populateArrayFromCSV(SD, fileName, dataEntries, maxEntries);
-
-			// Refresh the web server with the updated data
-			updateWebServer();
-
-			// Update table
-			updateTable();
-
-			request->send(200, "text/plain", "Category updated successfully");
+			queueWebAction(request, action);
 			});
 
+		// Delete the last entry
+		server.on("/delete-last-entry", HTTP_POST, [](AsyncWebServerRequest* request) {
+			WebAction action = {};
+			action.type = ACTION_DELETE_LAST;
+			queueWebAction(request, action);
+			});
+
+		// Set the category of the oldest uncategorised entry
+		server.on("/update-category", HTTP_POST, [](AsyncWebServerRequest* request) {
+			WebAction action = {};
+			action.type = ACTION_UPDATE_CATEGORY;
+
+			if (!getField(request, "category", action.category, sizeof(action.category)) ||
+				strlen(action.category) != 1 || !strchr("APFO", action.category[0])) {
+				request->send(400, "text/plain", "Category not valid");
+				return;
+			}
+
+			queueWebAction(request, action);
+			});
+
+		// Has a queued change been carried out yet?
+		server.on("/action-status", HTTP_GET, [](AsyncWebServerRequest* request) {
+			uint32_t id = request->hasParam("id") ? strtoul(request->getParam("id")->value().c_str(), NULL, 10) : 0;
+			const char* state = "unknown";
+			const char* message = "The unit restarted before confirming the change";
+
+			xSemaphoreTake(webDataMutex, portMAX_DELAY);
+			const WebActionResult& result = actionResults[id % actionResultSize];
+			if (id != 0 && result.id == id) {
+				state = result.state;
+				message = result.message;
+			}
+			xSemaphoreGive(webDataMutex);
+
+			request->send(200, "application/json", String("{\"state\":\"") + state + "\",\"message\":\"" + message + "\"}");
+			});
+
+		// Current date and time as JSON: { "date":"DD-MM-YYYY", "time":"HH:MM:SS" }
+		server.on("/time", HTTP_GET, [](AsyncWebServerRequest* request) {
+			time_t now = time(nullptr);
+			struct tm timeinfo;
+			localtime_r(&now, &timeinfo);
+			char buf[48];
+			strftime(buf, sizeof(buf), "{\"date\":\"%d-%m-%Y\",\"time\":\"%H:%M:%S\"}", &timeinfo);
+			request->send(200, "application/json", buf);
+			});
 
 		// Event handling for real-time updates
 		events.onConnect([](AsyncEventSourceClient* client) {
@@ -631,70 +740,20 @@ String getJSONReadings() {
 
 /*-----------------------------------------------------------------*/
 
-// Update webserver with latest events
+// Update webserver with latest events. Only call from loop() or setup()
 
 void updateWebServer() {
 
+	if (webDataMutex == NULL) return;		// Web server not started
+
 	String message = getJSONReadings();
 
-	outputDebugLn("");
-	outputDebug("New Readings: ");
-	outputDebug(message);
-	outputDebugLn("");
+	xSemaphoreTake(webDataMutex, portMAX_DELAY);
+	latestReadings = message;
+	xSemaphoreGive(webDataMutex);
 
 	events.send(message.c_str(), "new_readings", millis());
 
-} // Close function
-
-/*-----------------------------------------------------------------*/
-
-// Add this within the WiFi setup or where server routes are set up
-
-void getWebSiteSubmission() {
-
-	server.on("/manual-entry", HTTP_POST, [](AsyncWebServerRequest* request) {
-		bleSignal newEntry;
-
-		// Check for each form field and assign it to the newEntry struct
-		if (request->hasParam("title", true)) {
-			newEntry.title = request->getParam("title", true)->value();
-		}
-		if (request->hasParam("date", true)) {
-			newEntry.date = request->getParam("date", true)->value();
-		}
-		if (request->hasParam("time", true)) {
-			newEntry.time = request->getParam("time", true)->value();
-		}
-		if (request->hasParam("category", true)) {
-			newEntry.category = request->getParam("category", true)->value();
-		}
-		if (request->hasParam("accuracy", true)) {
-			newEntry.percentage = request->getParam("accuracy", true)->value();
-		}
-
-		// Append to the SD Card
-		appendFile(SD, "/data.csv", newEntry); // Adjust path as needed
-
-		// Refresh the web server with updated data from SD card
-		updateWebServer();
-
-		// Send response back to the web client
-		request->send(200, "text/plain", "Entry added successfully");
-		});
-
-	// Add this new route for serving the current date and time
-	server.on("/time", HTTP_GET, [](AsyncWebServerRequest* request){
-		time_t now;
-		struct tm timeinfo;
-		time(&now);
-		localtime_r(&now, &timeinfo);
-		char buf[32];
-		// return date and time as JSON: { "date":"DD-MM-YYYY", "time":"HH:MM:SS" }
-		snprintf(buf, sizeof(buf), "{\"date\":\"%02d-%02d-%04d\",\"time\":\"%02d:%02d:%02d\"}",
-				 timeinfo.tm_mday, timeinfo.tm_mon + 1, timeinfo.tm_year + 1900,
-				 timeinfo.tm_hour, timeinfo.tm_min, timeinfo.tm_sec);
-		request->send(200, "application/json", String(buf));
-	});
 } // Close function
 
 /*-----------------------------------------------------------------*/

@@ -50,43 +50,66 @@ function closePopup() {
     if (popup) popup.style.display = "none";
 }
 
+// Ask the unit to make a change, then wait for it to confirm it has been carried out.
+// The unit replies at once with an id, and does the work a moment later.
+var ACTION_TIMEOUT = 60000;     // The unit may be busy with someone using its touch screen
+
+function sendAction(url, body) {
+    return fetch(url, { method: 'POST', body: body }).then(function (response) {
+        if (!response.ok) {
+            return response.text().then(function (text) { throw new Error(text || "status " + response.status); });
+        }
+        return response.json();
+    }).then(function (reply) {
+        return waitForAction(reply.id, Date.now() + ACTION_TIMEOUT);
+    });
+}
+
+function waitForAction(id, deadline) {
+    return new Promise(function (resolve) { setTimeout(resolve, 400); })
+        .then(function () { return fetch('/action-status?id=' + id); })
+        .then(function (response) {
+            if (!response.ok) throw new Error("status " + response.status);
+            return response.json();
+        })
+        .catch(function () { return { state: "pending" }; })    // Brief WiFi drop, so try again
+        .then(function (result) {
+            if (result.state === "done") return result.message;
+            if (result.state !== "pending") throw new Error(result.message);
+            if (Date.now() > deadline) throw new Error("No confirmation from the unit. Check the table before trying again.");
+            return waitForAction(id, deadline);
+        });
+}
+
+// Run an action with its button disabled, so it cannot be sent twice
+function runAction(buttonId, url, body) {
+    var button = document.getElementById(buttonId);
+    if (button) button.disabled = true;
+    return sendAction(url, body)
+        .catch(function (error) {
+            console.error(url, error);
+            alert(error.message);
+            return null;
+        })
+        .then(function (message) {
+            if (button) button.disabled = false;
+            getReadings();
+            return message;
+        });
+}
+
 // Submit the selected category to /update-category
 function submitCategoryUpdate() {
     var sel = document.getElementById("newCategory");
     if (!sel) return;
-    var body = new URLSearchParams({ category: sel.value });
-    fetch('/update-category', { method: 'POST', body: body })
-        .then(function (response) {
-            if (response.ok) {
-                closePopup();
-                getReadings();
-            } else {
-                alert("Error updating category.");
-            }
-        })
-        .catch(function (error) {
-            console.error("submitCategoryUpdate error:", error);
-            alert("Failed to update category.");
-        });
+    runAction("confirmButton", '/update-category', new URLSearchParams({ category: sel.value })).then(closePopup);
 }
 
 // Submit manual entry form to /manual-entry (called from form onsubmit)
 function submitManualEntry() {
     var form = document.getElementById("manualEntryForm");
     if (!form) return false;
-    var body = new URLSearchParams(new FormData(form));
-    fetch('/manual-entry', { method: 'POST', body: body })
-        .then(function (response) {
-            if (response.ok) {
-                getReadings();
-            } else {
-                alert("Error adding entry.");
-            }
-        })
-        .catch(function (error) {
-            console.error("submitManualEntry error:", error);
-            alert("Failed to add entry.");
-        });
+    runAction("submitEntryButton", '/manual-entry', new URLSearchParams(new FormData(form)));
     return false;
 }
 
@@ -187,19 +210,8 @@ document.addEventListener("DOMContentLoaded", function () {
     var delBtn = document.getElementById("deleteLastEntryButton");
     if (delBtn) {
         delBtn.addEventListener("click", function () {
-            fetch('/delete-last-entry', { method: "POST" })
-                .then(response => {
-                    if (response.ok) {
-                        alert("Last entry deleted successfully.");
-                        getReadings();
-                    } else {
-                        alert("Error deleting the last entry.");
-                    }
-                })
-                .catch(error => {
-                    console.error("Error:", error);
-                    alert("Failed to delete last entry.");
-                });
+            runAction("deleteLastEntryButton", '/delete-last-entry')
+                .then(function (message) { if (message) alert(message); });
         });
     }
 });

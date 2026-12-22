@@ -21,7 +21,9 @@ String getJSONReadings();
 
 void updateWebServer();
 
-void getWebSiteSubmission();
+// Carry out changes requested from the web page. Call from loop()
+
+void processWebActions();
 
 #endif
 

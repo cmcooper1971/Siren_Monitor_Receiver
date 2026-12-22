@@ -67,7 +67,7 @@ bool createCSVFile(const char* fileName);
 
 // Append file
 
-void appendFile(fs::FS& fs, const char* path, bleSignal newData);
+bool appendFile(fs::FS& fs, const char* path, bleSignal newData);
 
 // Convert String to CSV line
 
@@ -81,7 +81,7 @@ String waitForCategorySelection();
 
 void categorizeEntries(fs::FS& fs, const char* path);
 
-void categorizeWebEntries(fs::FS& fs, const char* path, const char* newCategory);
+bool categorizeWebEntries(fs::FS& fs, const char* path, char newCategory);
 
 // Add manual entry
 
@@ -96,7 +96,7 @@ bool createDataCopyAuto(fs::FS& fs, const char* path);
 
 // Delete last entry
 
-void deleteLastEntry(fs::FS& fs, const char* path);
+bool deleteLastEntry(fs::FS& fs, const char* path);
 
 #endif
 

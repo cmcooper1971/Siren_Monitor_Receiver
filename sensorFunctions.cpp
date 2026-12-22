@@ -20,8 +20,13 @@
 /*---------------------------------------------------------------- */
 
 // Function to check Arduino Nano is still alive
+//
+// The Nano pulses every 30 seconds but this checks every 10, so up to three checks in a
+// row without a pulse is normal. Only show amber after that.
 
-void sensorCheckCall(boolean interruptDetected, const unsigned long interruptCheckPeriod, const byte interruptCount, byte nanoResetPin) {
+const byte normalMissedChecks = 3;
+
+void sensorCheckCall(volatile boolean& interruptDetected, const unsigned long interruptCheckPeriod, const byte interruptCount, byte nanoResetPin) {
 
     static unsigned long lastCheckTime = 0;
     static byte interruptIntervals = 0;
@@ -38,7 +43,10 @@ void sensorCheckCall(boolean interruptDetected, const unsigned long interruptChe
 
             interruptIntervals++;
 
-            drawBitmap(tft, PULSE_ICON_Y, PULSE_ICON_X, pulseAmber, PULSE_ICON_W, PULSE_ICON_H);
+            if (interruptIntervals > normalMissedChecks) {
+
+                drawBitmap(tft, PULSE_ICON_Y, PULSE_ICON_X, pulseAmber, PULSE_ICON_W, PULSE_ICON_H);
+            }
 
             if (interruptIntervals > interruptCount) {
 

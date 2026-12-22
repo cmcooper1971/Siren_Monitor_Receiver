@@ -12,6 +12,7 @@
 
 #include "global.h"
 #include "fileOperations.h"
+#include "csvLog.h"
 #include "mainDisplay.h"
 
 // Debug serial prints
@@ -168,7 +169,7 @@ bool createCSVFile(const char* fileName) {
 
 // Update CSV file
 
-void appendFile(fs::FS& fs, const char* path, bleSignal newData) {
+bool appendFile(fs::FS& fs, const char* path, bleSignal newData) {
 
 	Serial.printf("Appending to file: %s\r\n", path);
 
@@ -178,16 +179,19 @@ void appendFile(fs::FS& fs, const char* path, bleSignal newData) {
 
 	if (!file) {
 		outputDebugLn("Failed to open file for appending");
-		return;
+		return false;
 	}
 
 	// Construct the message from the bleSignal struct fields
 
-	String message = newData.title + "," + newData.date + "," + newData.time + "," + newData.category + "," + newData.percentage;
+	String message = toCSVLine(newData);
+	bool ok = false;
 
 	// Append the message to the file
 
 	if (file.println(message)) {
+
+		ok = true;
 		
 		outputDebug("Message appended = ");
 		outputDebug(message);
@@ -203,42 +207,7 @@ void appendFile(fs::FS& fs, const char* path, bleSignal newData) {
 
 	file.close();
 
-} // Close function
-
-/*-----------------------------------------------------------------*/
-
-// Parse CSV line for reading into array
-
-bleSignal parseCSVLine(const String& line) {
-
-	bleSignal data;
-	int start = 0, end = line.indexOf(',');
-
-	// Extract and trim title
-	data.title = line.substring(start, end);
-	data.title.trim();  // Clean up the title to remove any control characters and whitespace
-
-	start = end + 1; end = line.indexOf(',', start);
-	// Extract and trim date
-	data.date = line.substring(start, end);
-	data.date.trim();  // Also apply trim to ensure cleanliness
-
-	start = end + 1; end = line.indexOf(',', start);
-	// Extract and trim time
-	data.time = line.substring(start, end);
-	data.time.trim();  // Clean up time
-
-	start = end + 1; end = line.indexOf(',', start);
-	// Extract and trim category
-	data.category = line.substring(start, end);
-	data.category.trim();  // Clean up category
-
-	start = end + 1;
-	// Extract and trim percentage
-	data.percentage = line.substring(start);
-	data.percentage.trim();  // Ensure no trailing newlines or whitespace
-
-	return data;
+	return ok;
 
 } // Close function
 
@@ -357,143 +326,72 @@ String waitForCategorySelection() {
 
 void categorizeEntries(fs::FS& fs, const char* path) {
 
-	String lineEnding = "\r\n";
+	bleSignal data;
+	uint32_t offset;
 
-	File readFile = fs.open(path, FILE_READ);
+	if (csvFindUncategorised(fs, path, data, offset)) {
 
-	if (!readFile) {
+		// Print the original data
+		outputDebugLn("");
+		outputDebug("Title:              ");
+		outputDebugLn(data.title);
+		outputDebug("Date:               ");
+		outputDebugLn(data.date);
+		outputDebug("Time:               ");
+		outputDebugLn(data.time);
+		outputDebug("Category:           ");
+		outputDebugLn(data.category);
+		outputDebug("Percentage:         ");
+		outputDebug(data.percentage);
+		outputDebugLn("");
 
-		Serial.println("Failed to open file for reading.");
-		return;
+		// Print and display the original data
 
-	}
+		drawWhiteBox();
 
-	String tempPath = String(path) + ".tmp";
+		tft.setFreeFont(&FreeSans9pt7b);
+		tft.setTextSize(1);
+		tft.setTextColor(BLACK);
+		tft.setCursor(13, 26);
+		tft.print("Update Entry");
 
-	File writeFile = fs.open(tempPath.c_str(), FILE_WRITE);
+		tft.fillRect(39, 60, 183, 40, WHITE);
+		tft.setFreeFont(&FreeSans9pt7b);
+		tft.setTextSize(1);
+		tft.setTextColor(DKBLUE);
+		tft.setCursor(20, 88);
+		tft.print("Title:");
+		tft.setCursor(130, 88);
+		tft.println(data.title);
+		tft.setCursor(20, 108);
+		tft.print("Date:");
+		tft.setCursor(130, 108);
+		tft.println(data.date);
+		tft.setCursor(20, 128);
+		tft.print("Time:");
+		tft.setCursor(130, 128);
+		tft.println(data.time);
+		tft.setCursor(20, 148);
+		tft.print("Category:");
+		tft.setCursor(130, 148);
+		tft.println(data.category);
+		tft.setCursor(20, 168);
+		tft.print("Accuracy:");
+		tft.setCursor(130, 168);
+		tft.println(data.percentage);
 
-	if (!writeFile) {
+		// Update the category. Nothing is returned if no button was pressed in time
 
-		outputDebugLn("Failed to open temporary file for writing.");
-		readFile.close();
-		return;
+		String category = waitForCategorySelection();
 
-	}
+		if (category.length() == 1) {
 
-	bool updated = false;
-
-	while (readFile.available()) {
-
-		String line = readFile.readStringUntil('%');
-
-		if (!updated) {
-
-			bleSignal data = parseCSVLine(line);
-
-			if (data.category == "U") {
-
-				// Print the original data
-				outputDebugLn("");
-				outputDebug("Title:              ");
-				outputDebugLn(data.title);
-				outputDebug("Date:               ");
-				outputDebugLn(data.date);
-				outputDebug("Time:               ");
-				outputDebugLn(data.time);
-				outputDebug("Category:           ");
-				outputDebugLn(data.category);
-				outputDebug("Percentage:         ");
-				outputDebug(data.percentage);
-				outputDebugLn("");
-
-				// Print and display the original data
-
-				drawWhiteBox();
-
-				tft.setFreeFont(&FreeSans9pt7b);
-				tft.setTextSize(1);
-				tft.setTextColor(BLACK);
-				tft.setCursor(13, 26);
-				tft.print("Update Entry");
-
-				tft.fillRect(39, 60, 183, 40, WHITE);
-				tft.setFreeFont(&FreeSans9pt7b);
-				tft.setTextSize(1);
-				tft.setTextColor(DKBLUE);
-				tft.setCursor(20, 88);
-				tft.print("Title:");
-				tft.setCursor(130, 88);
-				tft.println(data.title);
-				tft.setCursor(20, 108);
-				tft.print("Date:");
-				tft.setCursor(130, 108);
-				tft.println(data.date);
-				tft.setCursor(20, 128);
-				tft.print("Time:");
-				tft.setCursor(130, 128);
-				tft.println(data.time);
-				tft.setCursor(20, 148);
-				tft.print("Category:");
-				tft.setCursor(130, 148);
-				tft.println(data.category);
-				tft.setCursor(20, 168);
-				tft.print("Accuracy:");
-				tft.setCursor(130, 168);
-				tft.print(data.percentage);
-				tft.println("%");
-
-				// Update the category
-				data.category = waitForCategorySelection();
-
-				// Print the updated data
-				outputDebugLn("");
-				outputDebug("Updated Title:      ");
-				outputDebugLn(data.title);
-				outputDebug("Updated Date:       ");
-				outputDebugLn(data.date);
-				outputDebug("Updated Time:       ");
-				outputDebugLn(data.time);
-				outputDebug("Updated Category:   ");
-				outputDebugLn(data.category);
-				outputDebug("Updated Accuracy: ");
-				outputDebug(data.percentage);
-				outputDebugLn("");
-					
-				line = lineEnding + toCSVLine(data);	// Convert the updated struct back to a CSV line
-				updated = true;							// Mark as updated
-			}
+			csvSetCategory(fs, path, offset, category[0]);
 		}
-
-		writeFile.print(line + '%');
-
-		if (updated) {
-			break;										// Exit the loop after updating the first 'U'
-		}
-	}
-
-	// Copy the rest of the file if not at the end yet
-
-	while (readFile.available()) {
-
-		writeFile.write(readFile.read());
-
-	}
-
-	readFile.close();
-	writeFile.close();
-
-	// Replace the original file with the updated one
-
-	if (updated) {
-
-		fs.remove(path);
-		fs.rename(tempPath.c_str(), path);
 
 	}
 
 	else {
-
-		fs.remove(tempPath.c_str());
 
 		// Display a message on the TFT saying no 'U' was found
 
@@ -513,63 +411,14 @@ void categorizeEntries(fs::FS& fs, const char* path) {
 
 /*-----------------------------------------------------------------*/
 
-void categorizeWebEntries(fs::FS& fs, const char* path, const char* newCategory) {
-	String lineEnding = "\r\n";
-	File readFile = fs.open(path, FILE_READ);
+// Update the oldest uncategorised entry from the web page
 
-	if (!readFile) {
-		Serial.println("Failed to open file for reading.");
-		return;
-	}
+bool categorizeWebEntries(fs::FS& fs, const char* path, char newCategory) {
 
-	String tempPath = String(path) + ".tmp";
-	File writeFile = fs.open(tempPath.c_str(), FILE_WRITE);
+	bleSignal data;
+	uint32_t offset;
 
-	if (!writeFile) {
-		Serial.println("Failed to open temporary file for writing.");
-		readFile.close();
-		return;
-	}
-
-	bool updated = false;
-
-	while (readFile.available()) {
-		String line = readFile.readStringUntil('%');
-
-		if (!updated) {
-			bleSignal data = parseCSVLine(line);
-
-			if (data.category == "U") {
-				// Update the category
-				data.category = newCategory;
-				line = lineEnding + toCSVLine(data);  // Convert updated struct back to CSV
-				updated = true;  // Mark as updated to stop after the first "U"
-			}
-		}
-
-		writeFile.print(line + '%');
-
-		if (updated) {
-			break;  // Stop after updating the first "U"
-		}
-	}
-
-	// Copy the remaining content to the temp file if available
-	while (readFile.available()) {
-		writeFile.write(readFile.read());
-	}
-
-	readFile.close();
-	writeFile.close();
-
-	// Replace original file with the updated one
-	if (updated) {
-		fs.remove(path);
-		fs.rename(tempPath.c_str(), path);
-	}
-	else {
-		fs.remove(tempPath.c_str());
-	}
+	return csvFindUncategorised(fs, path, data, offset) && csvSetCategory(fs, path, offset, newCategory);
 
 } // Close function
 
@@ -633,38 +482,7 @@ bool createDataCopy(fs::FS& fs, const char* path) {
 			newFilename = baseFilename + String(counter) + ".csv";
 		}
 
-		// Open the original file and the new file
-
-		File originalFile = fs.open(path, FILE_READ);
-
-		if (!originalFile) {
-			outputDebugLn("Failed to open the original file for reading.");
-			return false;
-		}
-
-		File newFile = fs.open(newFilename.c_str(), FILE_WRITE);
-
-		if (!newFile) {
-			outputDebugLn("Failed to open the new file for writing.");
-			originalFile.close();
-			return false;
-		}
-
-		// Copy the content
-
-		while (originalFile.available()) {
-			newFile.write(originalFile.read());
-		}
-
-		// Close both files
-
-		originalFile.close();
-		newFile.close();
-
-		outputDebug("File copied to: ");
-		outputDebugLn(newFilename);
-
-		return true;
+		return csvCopy(fs, path, newFilename.c_str());
 
 	}
 
@@ -690,33 +508,7 @@ bool createDataCopyAuto(fs::FS& fs, const char* path) {
 		newFilename = baseFilename + String(counter) + ".csv";
 	}
 
-	// Open source file
-	File originalFile = fs.open(path, FILE_READ);
-	if (!originalFile) {
-		outputDebugLn("createDataCopyAuto: Failed to open original file for reading.");
-		return false;
-	}
-
-	// Create destination
-	File newFile = fs.open(newFilename.c_str(), FILE_WRITE);
-	if (!newFile) {
-		outputDebugLn("createDataCopyAuto: Failed to open new file for writing.");
-		originalFile.close();
-		return false;
-	}
-
-	// Copy contents
-	while (originalFile.available()) {
-		newFile.write(originalFile.read());
-	}
-
-	originalFile.close();
-	newFile.close();
-
-	outputDebug("createDataCopyAuto: File copied to: ");
-	outputDebugLn(newFilename);
-
-	return true;
+	return csvCopy(fs, path, newFilename.c_str());
 
 } // Close function
 
@@ -724,61 +516,9 @@ bool createDataCopyAuto(fs::FS& fs, const char* path) {
 
 // Delete last entry
 
-void deleteLastEntry(fs::FS& fs, const char* path) {
+bool deleteLastEntry(fs::FS& fs, const char* path) {
 
-	File readFile = fs.open(path, FILE_READ);
-
-	if (!readFile) {
-		Serial.println("Failed to open file for reading.");
-		return;
-	}
-
-	String tempPath = String(path) + ".tmp";
-
-	File writeFile = fs.open(tempPath.c_str(), FILE_WRITE);
-
-	if (!writeFile) {
-		Serial.println("Failed to open temporary file for writing.");
-		readFile.close();
-		return;
-	}
-
-	// Variables to track the current and previous lines
-
-	String currentLine, lastLine;
-
-	// Read first line outside of the loop to handle it separately
-
-	if (readFile.available()) {
-		lastLine = readFile.readStringUntil('\n');
-		lastLine.trim();								// Clean up the line
-	}
-
-	// Process all remaining lines
-
-	while (readFile.available()) {
-		currentLine = readFile.readStringUntil('\n');
-		currentLine.trim();								// Clean up the line
-
-		if (!currentLine.isEmpty()) {
-			writeFile.println(lastLine);				// Write the previous line to the file
-			lastLine = currentLine;						// Update lastLine to current
-		}
-	}
-
-	// The loop ends with lastLine not being written to writeFile, effectively deleting it
-
-	readFile.close();
-	writeFile.close();
-
-	// Delete the original file and rename the temp file to the original file name
-
-	if (fs.exists(path)) {
-		fs.remove(path);
-	
-	}
-
-	fs.rename(tempPath.c_str(), path);
+	return csvDeleteLast(fs, path);
 
 } // Close function
 

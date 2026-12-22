@@ -32,6 +32,7 @@
 #include "wifiSystem.h"				// WiFi & Web Server
 #include "sensorFunctions.h"		// Sensor checking (is Arduino Nano responding?)
 #include "fileOperations.h"			// File operations
+#include "csvLog.h"					// Siren log file
 #include "mainDisplay.h"			// Display layout
 #include "parseDataReceived.h"		// CSV file operations
 
@@ -263,6 +264,10 @@ void setup() {
 
 	outputDebugLn("");
 
+	// Put right any update that was interrupted by a reboot. Must be before a new file is created
+
+	csvRecover(SD, fileName);
+
 	// Check if CSV file exists
 
 	if (!SD.exists(fileName)) {
@@ -465,10 +470,6 @@ void setup() {
 	// Update TFT table
 
 	updateTable();
-
-	// Update webserver
-
-	updateWebServer();
 
 } // Close setup
 
@@ -846,6 +847,10 @@ void loop() {
 		}
 
 	}
+
+	// Carry out any changes requested from the web page
+
+	processWebActions();
 
 	// Check for serial communication from Nano BLE
 

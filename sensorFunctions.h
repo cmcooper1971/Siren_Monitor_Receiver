@@ -14,6 +14,6 @@
 #include "icons.h"
 #include "screenLayout.h"
 
-void sensorCheckCall(boolean interruptDetected,const unsigned long interruptCheckPeriod, const byte interruptCount,byte nanoResetPin);
+void sensorCheckCall(volatile boolean& interruptDetected, const unsigned long interruptCheckPeriod, const byte interruptCount,byte nanoResetPin);
 
 #endif
