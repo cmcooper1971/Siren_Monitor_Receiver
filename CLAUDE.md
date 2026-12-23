@@ -19,7 +19,7 @@ Work on each part in its own project.
 
 ## Do this next: send the log to Siren Integrations
 
-**Status, 22 Dec 2026: built on `feature/send-log`, not yet flashed or tested on the unit.** See
+**Status, 22 Dec 2026: built on `feature/send-log` and flashed; a first file reached the server.** See
 `logUpload.cpp`. The receiving service is installed and running. Still to do: the tests below.
 The server address goes in `serverConfig.h`, which git ignores (see `serverConfig.example.h`).
 
